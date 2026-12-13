@@ -1,0 +1,817 @@
+Apex AI – Master Technical Blueprint
+Product direction finalized
+Technical blueprint v1.0
+
+
+
+
+
+
+
+
+
+gagadget.com
+
+
+We're officially treating Apex AI as an advanced, potentially commercial AI-powered Formula 1 intelligence platform.
+
+The project will have two objectives:
+1. Build a technically sophisticated AI system that demonstrates your competence as an AI Engineer / Agentic AI Developer.
+2. Establish a foundation that can eventually be deployed as a public product for F1 fans.
+I want us to work with proper software engineering discipline: requirements, architecture, data models, agent workflows, testing, documentation, milestones and measurable acceptance criteria.
+1. Product definition
+APEX AI
+The Intelligence Behind Formula 1
+An AI-powered motorsport intelligence platform that collects, understands, analyzes and predicts Formula 1 information through autonomous AI agents, machine learning and advanced data analytics.
+
+Target audiences
+- Casual Formula 1 fans.
+- Dedicated motorsport enthusiasts.
+- Race strategy enthusiasts.
+- Motorsport analysts and researchers.
+  
+  Core product pillars
+1. F1 Knowledge Intelligence.
+2. Race and Performance Analytics.
+3. Predictive Race Intelligence.
+4. Autonomous Multi-Agent System.
+5. Conversational F1 Assistant.
+
+Full F1 coverage
+Apex AI will cover:
+Domain	Information
+Championships	Seasons, calendars, standings
+Grand Prix weekends	Practice, qualifying, sprint and races
+Drivers	Statistics, performance, comparisons
+Constructors	Team performance and history
+Circuits	Layouts, characteristics and records
+Race intelligence	Timing, gaps, incidents, pit stops
+Strategy	Tyres, stints, pit windows and alternatives
+Technical knowledge	Regulations, technical concepts and changes
+Historical F1	Results, records, historical comparisons
+Predictions	Pace, degradation and strategy outcomes
+
+An important distinction: we'll design complete domain coverage, but not pretend every historical year has the same data availability. Older seasons may have results but no detailed telemetry. Every record will carry its source and availability metadata.
+2. System architecture
+I recommend a modular architecture with a clear separation between the product, AI intelligence, data infrastructure and machine learning.
+
+We can call this a modular, event-driven AI platform.
+#chatgpt-mermaid-_r_112_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_112_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_112_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_112_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-_r_112_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-_r_112_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_112_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_112_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_112_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_112_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_112_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_112_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_112_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_112_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_112_ p{margin:0;}#chatgpt-mermaid-_r_112_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_112_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_112_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_112_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_112_ .label text,#chatgpt-mermaid-_r_112_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_112_ .node rect,#chatgpt-mermaid-_r_112_ .node circle,#chatgpt-mermaid-_r_112_ .node ellipse,#chatgpt-mermaid-_r_112_ .node polygon,#chatgpt-mermaid-_r_112_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-_r_112_ .rough-node .label text,#chatgpt-mermaid-_r_112_ .node .label text,#chatgpt-mermaid-_r_112_ .image-shape .label,#chatgpt-mermaid-_r_112_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_112_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_112_ .rough-node .label,#chatgpt-mermaid-_r_112_ .node .label,#chatgpt-mermaid-_r_112_ .image-shape .label,#chatgpt-mermaid-_r_112_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_112_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_112_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_112_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-_r_112_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-_r_112_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-_r_112_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-_r_112_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-_r_112_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-_r_112_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-_r_112_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-_r_112_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_112_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_112_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_112_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_112_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_112_ .icon-shape,#chatgpt-mermaid-_r_112_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-_r_112_ .icon-shape p,#chatgpt-mermaid-_r_112_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-_r_112_ .icon-shape .label rect,#chatgpt-mermaid-_r_112_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-_r_112_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_112_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_112_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-_r_112_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_112_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_112_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_112_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_112_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_112_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_112_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_112_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_112_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-_r_112_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_112_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_112_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_112_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_112_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_112_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_112_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_112_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-_r_112_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-_r_112_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_112_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_112_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-_r_112_ .node rect,#chatgpt-mermaid-_r_112_ .node circle,#chatgpt-mermaid-_r_112_ .node ellipse,#chatgpt-mermaid-_r_112_ .node polygon,#chatgpt-mermaid-_r_112_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_112_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_112_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-_r_112_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_112_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_112_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}F1 Fans / AnalystsNext.js Web ApplicationFastAPI Application GatewayAuthentication & UserManagementConversation ServiceDashboard APILangGraph Agent OrchestratorRace Intelligence AgentStrategy AgentPerformance AgentTyre Intelligence AgentF1 Research & RAG AgentPrediction AgentVerification AgentShared Analytical ToolsHybrid RetrievalML Model ServingF1 Data PlatformQdrantModel RegistryOpenF1 / Jolpica / FastF1 /DocumentsPostgreSQLLangfuse / OpenTelemetryRedisBackground Job Queue
+
+
+
+
+
+Architectural principles
+- Agents are independent logical components with defined responsibilities.
+- The orchestrator controls workflows and shared state.
+- All numerical calculations happen in deterministic Python services.
+- LLMs interpret, plan, retrieve and explain; they do not invent statistics.
+- ML models produce predictions with uncertainty estimates.
+- Data providers are accessed through interchangeable adapters.
+- The application supports historical analysis even when no race is live.
+- User-facing features are separated from internal AI services.
+We should not start with dozens of microservices. The initial deployment can use a modular monolith plus separate workers, with clear boundaries that allow future extraction.
+3. Technology stack – final proposal
+This is the stack I would commit to for the first major version.
+Component	Technology	Reason
+Frontend	Next.js + TypeScript	Full web product
+UI	Tailwind CSS + shadcn/ui	Consistent design system
+Charts	Recharts	Race analytics
+Backend	FastAPI	Python AI ecosystem
+Agent framework	LangGraph	Stateful multi-agent workflows
+LLM abstraction	LiteLLM	Provider flexibility
+Validation	Pydantic	Structured data and tool contracts
+ML	Scikit-learn + XGBoost	Predictive models
+Deep learning	PyTorch	Advanced experiments
+Relational database	PostgreSQL	Core persistent data
+Vector database	Qdrant	RAG and semantic retrieval
+Cache	Redis	Fast access and coordination
+Background jobs	Celery	Ingestion and scheduled tasks
+AI observability	Langfuse	Traces and evaluation
+General observability	OpenTelemetry	Logs, metrics and traces
+Testing	Pytest + Vitest + Playwright	Backend, frontend and E2E
+Infrastructure	Docker Compose	Reproducible development
+CI/CD	GitHub Actions	Automated quality checks
+
+Important architectural choice: LangGraph will orchestrate agent workflows, not perform the underlying race calculations. Its graph model supports deterministic and LLM-driven nodes, checkpointing, streaming and human-in-the-loop workflows. 
+Docs by LangChain+1
+
+
+We'll also maintain an interface between the agent framework and the rest of the application. That means we can change orchestration frameworks without rewriting our domain logic.
+4. Data strategy and licensing
+This is one of the most important risks in the entire project.
+
+We want full F1 coverage, but our initial budget is close to zero.
+
+I propose a provider-independent data layer:
+F1 Data Provider Layer
+OpenF1
+Historical prototype
+Timing, telemetry, weather, race control and stints, mainly from 2023 onward.
+
+
+Jolpica
+Historical results
+Results, calendars, drivers, constructors and standings.
+
+
+FastF1
+Advanced historical data
+Timing, telemetry and analysis, subject to upstream access.
+
+
+Document ingestion
+Knowledge base
+Regulations, technical documents and historical research.
+
+
+
+
+Normalized Apex Data Model
+
+All providers feed the same internal data structures. The application never depends directly on a provider's response format.
+
+There are some limitations we must design around:
+- OpenF1's free tier provides historical data from 2023 onward, with limits of three requests per second and 30 per minute. Its paid live-access offering is currently €9.90/month, but is described as personal-use access. 
+  OpenF1+1
+- Jolpica is free for public use, but its data terms specify non-commercial use under CC BY-NC-SA 4.0. Commercial use requires contacting its maintainers. 
+  GitHub+1
+- FastF1 offers advanced historical data access, but its current upstream access situation needs to be checked. F1's live-timing archive authentication requirements changed in October 2026. 
+  GitHub+1
+Commercialization constraint
+We can use these sources for development and permitted non-commercial experimentation. We must not assume we can launch a commercial product using the same access. Before public monetization, we'll need appropriate data permissions or alternative licensed providers.
+
+This is why provider abstraction, source provenance and data-license metadata are mandatory architectural features, not optional extras.
+5. Data ingestion architecture
+Every data source will have its own adapter.
+External F1 Sources
+        |
+        v
+Provider Adapters
+        |
+        v
+Raw Data Storage
+        |
+        v
+Validation & Normalization
+        |
+        v
+Canonical F1 Data Model
+        |
+        +------> PostgreSQL
+        |
+        +------> Analytics Engine
+        |
+        +------> RAG Indexing
+        |
+        +------> ML Datasets
+
+
+Ingestion pipeline
+We'll implement these steps:
+1. Fetch: Retrieve data using provider-specific adapters.
+2. Validate: Check schema, missing fields and unexpected values.
+3. Normalize: Convert provider-specific structures into canonical models.
+4. Deduplicate: Prevent repeated records.
+5. Persist: Store structured records and ingestion metadata.
+6. Publish: Emit domain events when new information is available.
+7. Analyze: Trigger analytical jobs when appropriate.
+Every imported record should have:
+- Provider name.
+- External identifier.
+- Retrieval timestamp.
+- Original event timestamp, if available.
+- Schema version.
+- License or usage classification.
+- Data quality status.
+We should preserve raw responses when permitted, but respect provider retention and redistribution terms.
+Data quality
+Apex AI must distinguish between:
+- Confirmed data.
+- Estimated values.
+- Missing values.
+- Conflicting provider values.
+- Stale information.
+For example, if two sources disagree about a pit-stop time, Apex AI shouldn't silently choose one. It should identify the discrepancy.
+
+6. Database architecture
+I'd divide the PostgreSQL database into logical domains.
+Domain	Main entities
+Championship	Seasons, meetings, circuits
+Sessions	Practice, qualifying, sprint, race
+People	Drivers, teams, principals
+Performance	Laps, sectors, positions, telemetry
+Strategy	Tyre stints, pit stops, compounds
+Events	Flags, incidents, race control
+Knowledge	Documents, chunks, sources
+AI	Agents, executions, traces, tool calls
+Users	Accounts, preferences, subscriptions
+Conversations	Threads, messages, references
+ML	Models, versions, predictions, evaluations
+Infrastructure	Ingestion jobs, provider status, data quality
+
+Important database design decisions
+Historical data: Use normalized relational tables for structured F1 entities and events.
+
+High-volume telemetry: Don't put every telemetry sample into ordinary relational tables indefinitely. Use partitioned time-series storage or a suitable analytical store as volume grows. For the initial version, PostgreSQL with partitioning is sufficient.
+
+RAG: Qdrant stores embeddings and metadata. PostgreSQL remains the source of truth for document metadata and permissions.
+
+AI memory: Separate conversation memory, workflow checkpoints and user preferences. These are different kinds of state.
+
+ML experiments: Store model versions, training dataset versions, features and evaluation metrics so predictions can be reproduced.
+7. Detailed multi-agent architecture
+Let's define the actual responsibilities.
+Agent	Main responsibility	Available tools
+Orchestrator	Planning and delegation	Agent routing, workflow state
+Race Intelligence	Understand sessions and race events	Session lookup, timing analysis
+Performance	Analyze drivers and teams	Pace, sectors, comparisons
+Tyre Intelligence	Analyze tyre performance	Stints, degradation models
+Strategy	Evaluate strategic decisions	Pit-window simulation
+Research	Retrieve F1 knowledge	Hybrid RAG, document search
+Prediction	Forecast performance	ML inference, Monte Carlo
+Verification	Validate conclusions	Evidence checks, consistency rules
+
+Agent execution workflow
+I want the agent system to follow this process:
+#chatgpt-mermaid-_r_128_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_128_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_128_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_128_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-_r_128_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-_r_128_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_128_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_128_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_128_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_128_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_128_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_128_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_128_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_128_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_128_ p{margin:0;}#chatgpt-mermaid-_r_128_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_128_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_128_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_128_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_128_ .label text,#chatgpt-mermaid-_r_128_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_128_ .node rect,#chatgpt-mermaid-_r_128_ .node circle,#chatgpt-mermaid-_r_128_ .node ellipse,#chatgpt-mermaid-_r_128_ .node polygon,#chatgpt-mermaid-_r_128_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-_r_128_ .rough-node .label text,#chatgpt-mermaid-_r_128_ .node .label text,#chatgpt-mermaid-_r_128_ .image-shape .label,#chatgpt-mermaid-_r_128_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_128_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_128_ .rough-node .label,#chatgpt-mermaid-_r_128_ .node .label,#chatgpt-mermaid-_r_128_ .image-shape .label,#chatgpt-mermaid-_r_128_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_128_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_128_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_128_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-_r_128_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-_r_128_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-_r_128_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-_r_128_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-_r_128_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-_r_128_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-_r_128_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-_r_128_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_128_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_128_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_128_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_128_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_128_ .icon-shape,#chatgpt-mermaid-_r_128_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-_r_128_ .icon-shape p,#chatgpt-mermaid-_r_128_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-_r_128_ .icon-shape .label rect,#chatgpt-mermaid-_r_128_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-_r_128_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_128_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_128_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-_r_128_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_128_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_128_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_128_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_128_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_128_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_128_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_128_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_128_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-_r_128_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_128_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_128_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_128_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_128_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_128_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_128_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_128_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-_r_128_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-_r_128_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_128_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_128_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-_r_128_ .node rect,#chatgpt-mermaid-_r_128_ .node circle,#chatgpt-mermaid-_r_128_ .node ellipse,#chatgpt-mermaid-_r_128_ .node polygon,#chatgpt-mermaid-_r_128_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_128_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_128_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-_r_128_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_128_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_128_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}User Question / Race EventIntent ClassificationContext RetrievalOrchestrator PlanningWhich tools are needed?Race AnalysisHistorical ResearchML PredictionStrategy SimulationEvidence AggregationVerificationEvidence sufficient?Response GenerationSave Trace and ResultsNoYes
+
+
+
+
+
+The orchestrator should have limits:
+- Maximum tool calls per workflow.
+- Maximum execution time.
+- Maximum LLM budget.
+- Allowed tool list.
+- Retry limits.
+- Confidence thresholds.
+- Human approval for consequential actions.
+Apex AI will be analytical and advisory. It won't make real-world financial or betting decisions on behalf of users.
+8. AI and machine learning design
+This is the most important part for your career objective.
+
+I want Apex AI to contain three distinct intelligence layers.
+Layer A – Agentic intelligence
+This layer decides what needs to be investigated and how.
+
+Technologies:
+- LangGraph.
+- LLM tool calling.
+- Structured outputs with Pydantic.
+- Multi-agent delegation.
+- Persistent workflow state.
+- Context management.
+- Reflection and verification.
+- Human-in-the-loop controls.
+The agents will have explicit contracts.
+
+For example, the Strategy Agent should receive a validated race context and return structured strategic alternatives, rather than an unstructured paragraph.
+Layer B – Predictive intelligence
+This layer learns from historical F1 data.
+Model	Prediction	Initial approach
+Tyre degradation	Pace change as tyre age increases	Regression / gradient boosting
+Lap-time model	Expected lap performance	XGBoost
+Pace forecasting	Future pace trends	Time-series features
+Pit-stop simulation	Potential outcome of a stop	Simulation
+Strategy evaluation	Expected race-time differences	Monte Carlo
+Driver consistency	Performance variability	Statistical analysis
+
+We should start with interpretable statistical baselines before advanced models.
+
+For example, tyre degradation should account for more than tyre age. Track evolution, fuel load, traffic, weather, compound and safety-car periods can all influence observed lap times.
+
+We must avoid presenting correlation as proof of tyre degradation.
+Model development lifecycle
+Historical F1 Dataset
+        |
+        v
+Data Cleaning
+        |
+        v
+Feature Engineering
+        |
+        v
+Training / Validation / Test Split
+        |
+        v
+Baseline Model
+        |
+        v
+Advanced Model
+        |
+        v
+Evaluation & Error Analysis
+        |
+        v
+Model Registry
+        |
+        v
+Inference API
+        |
+        v
+AI Agents
+
+
+We should use chronological validation rather than randomly splitting laps from the same race across training and testing. Otherwise, data leakage could make our models appear much more accurate than they really are.
+Layer C – Knowledge intelligence (RAG)
+This is what gives Apex AI an understanding of Formula 1 beyond numerical race data.
+
+The knowledge base will eventually contain:
+- Sporting regulations.
+- Technical regulations.
+- Historical race reports.
+- Driver biographies and career records.
+- Constructor histories.
+- Technical explanations.
+- Circuit information.
+- Historical strategic decisions.
+RAG workflow
+#chatgpt-mermaid-_r_12j_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_12j_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_12j_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_12j_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-_r_12j_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-_r_12j_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_12j_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_12j_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_12j_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_12j_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_12j_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_12j_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_12j_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_12j_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_12j_ p{margin:0;}#chatgpt-mermaid-_r_12j_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_12j_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_12j_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_12j_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_12j_ .label text,#chatgpt-mermaid-_r_12j_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_12j_ .node rect,#chatgpt-mermaid-_r_12j_ .node circle,#chatgpt-mermaid-_r_12j_ .node ellipse,#chatgpt-mermaid-_r_12j_ .node polygon,#chatgpt-mermaid-_r_12j_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-_r_12j_ .rough-node .label text,#chatgpt-mermaid-_r_12j_ .node .label text,#chatgpt-mermaid-_r_12j_ .image-shape .label,#chatgpt-mermaid-_r_12j_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_12j_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_12j_ .rough-node .label,#chatgpt-mermaid-_r_12j_ .node .label,#chatgpt-mermaid-_r_12j_ .image-shape .label,#chatgpt-mermaid-_r_12j_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_12j_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_12j_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_12j_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-_r_12j_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-_r_12j_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-_r_12j_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-_r_12j_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-_r_12j_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-_r_12j_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-_r_12j_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-_r_12j_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_12j_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_12j_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_12j_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_12j_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_12j_ .icon-shape,#chatgpt-mermaid-_r_12j_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-_r_12j_ .icon-shape p,#chatgpt-mermaid-_r_12j_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-_r_12j_ .icon-shape .label rect,#chatgpt-mermaid-_r_12j_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-_r_12j_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_12j_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_12j_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-_r_12j_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_12j_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_12j_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_12j_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_12j_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_12j_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_12j_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_12j_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_12j_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-_r_12j_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_12j_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_12j_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_12j_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_12j_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_12j_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_12j_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_12j_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-_r_12j_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-_r_12j_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_12j_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_12j_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-_r_12j_ .node rect,#chatgpt-mermaid-_r_12j_ .node circle,#chatgpt-mermaid-_r_12j_ .node ellipse,#chatgpt-mermaid-_r_12j_ .node polygon,#chatgpt-mermaid-_r_12j_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_12j_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_12j_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-_r_12j_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_12j_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_12j_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}User QuestionQuery UnderstandingHybrid RetrievalMetadata FilteringRerankingRelevant DocumentsLLM Answer GenerationCitation VerificationAnswer with Sources
+
+
+
+
+
+I'd use Qdrant for vector storage and hybrid retrieval, with document metadata in PostgreSQL. Qdrant supports filtering on payload fields, which will help us restrict retrieval by season, document type and publication date. 
+Qdrant
+
+
+An example:
+
+"What changed in the 2026 technical regulations compared with 2025?"
+
+The Research Agent should retrieve the appropriate regulation versions, identify relevant differences, and produce an explanation with citations to the documents and their sections.
+
+We should version documents and retain publication dates, because regulations can be amended.
+
+9. API design
+The backend should expose domain-oriented APIs, not endpoints tied to individual components.
+Core API groups
+Group	Example endpoint
+Seasons	GET /api/v1/seasons
+Meetings	GET /api/v1/meetings
+Sessions	GET /api/v1/sessions/{id}
+Drivers	GET /api/v1/drivers/{id}
+Teams	GET /api/v1/constructors/{id}
+Circuits	GET /api/v1/circuits/{id}
+Results	GET /api/v1/sessions/{id}/results
+Laps	GET /api/v1/sessions/{id}/laps
+Strategy	GET /api/v1/sessions/{id}/strategy
+Analytics	POST /api/v1/analytics/compare
+Predictions	POST /api/v1/predictions/tyre-degradation
+Simulations	POST /api/v1/simulations/strategy
+Knowledge	POST /api/v1/knowledge/search
+AI	POST /api/v1/agent/run
+Chat	POST /api/v1/conversations/{id}/messages
+
+Streaming APIs
+WS /api/v1/live/{session_id}
+WS /api/v1/agent/runs/{run_id}
+
+
+The first delivers race updates; the second streams agent execution events, such as:
+- Planning started.
+- Research tool selected.
+- Data retrieved.
+- Analysis completed.
+- Verification passed.
+- Final response generated.
+This would make the dashboard particularly interesting: users could actually see Apex AI investigating a question instead of watching a generic loading animation.
+10. Frontend product design
+I would divide the application into seven major sections.
+
+
+
+
+
+
+
+
+
+
+01. Home / Dashboard
+
+Upcoming Grand Prix, recent results, championship standings, headlines and AI insights.
+
+
+
+
+
+
+
+
+
+
+
+
+
+02. Race Center
+
+Session leaderboard, lap times, tyre stints, track status and event timeline.
+
+
+
+
+
+
+
+
+
+
+
+
+
+03. Analytics Lab
+
+Driver comparisons, pace analysis, tyre degradation and team performance.
+
+
+
+
+
+
+
+
+
+
+
+
+
+04. Strategy Simulator
+
+Pit-stop scenarios, alternative strategies and simulated outcomes.
+
+
+
+
+
+
+
+
+
+
+
+
+
+05. Apex AI Assistant
+
+Conversations, race investigations, historical questions and analytical reports.
+
+
+
+
+
+
+
+
+
+
+
+
+
+06. F1 Explorer
+
+Drivers, constructors, circuits, seasons, historical statistics and regulations.
+
+
+
+
+
+
+
+
+
+
+
+
+
+07. AI Lab (development/admin)
+
+Agent executions, traces, model performance, evaluation results and data quality.
+
+
+
+The AI Lab is especially important for your portfolio. It demonstrates the actual engineering happening behind the product.
+
+11. Repository and code organization
+I recommend a monorepo with independently organized applications and shared contracts.
+apex-ai/
+│
+├── apps/
+│   ├── web/                  # Next.js frontend
+│   ├── api/                  # FastAPI application
+│   └── worker/               # Background processing
+│
+├── packages/
+│   ├── api-contracts/        # Shared API schemas
+│   ├── ui/                   # Shared frontend components
+│   └── config/               # Shared configurations
+│
+├── backend/
+│   ├── domain/
+│   │   ├── championships/
+│   │   ├── drivers/
+│   │   ├── constructors/
+│   │   ├── circuits/
+│   │   ├── sessions/
+│   │   ├── strategy/
+│   │   └── regulations/
+│   │
+│   ├── infrastructure/
+│   │   ├── database/
+│   │   ├── cache/
+│   │   ├── messaging/
+│   │   └── providers/
+│   │
+│   ├── intelligence/
+│   │   ├── agents/
+│   │   ├── orchestration/
+│   │   ├── tools/
+│   │   ├── rag/
+│   │   ├── evaluation/
+│   │   └── guardrails/
+│   │
+│   ├── ml/
+│   │   ├── datasets/
+│   │   ├── features/
+│   │   ├── training/
+│   │   ├── evaluation/
+│   │   └── serving/
+│   │
+│   └── shared/
+│
+├── data/
+│   ├── schemas/
+│   ├── samples/
+│   └── notebooks/
+│
+├── infrastructure/
+│   ├── docker/
+│   ├── monitoring/
+│   └── deployment/
+│
+├── docs/
+│   ├── requirements/
+│   ├── architecture/
+│   ├── adr/
+│   ├── api/
+│   ├── ai/
+│   └── research/
+│
+├── tests/
+│   ├── integration/
+│   ├── e2e/
+│   └── evaluation/
+│
+├── docker-compose.yml
+├── .env.example
+└── README.md
+
+
+One detail: we should avoid placing all business logic inside api route handlers. Routes should validate requests and delegate to application services. Domain logic, data access and AI workflows should remain separate.
+12. Master implementation backlog
+Now let's turn the architecture into actual engineering work.
+
+I'll organize this as a product backlog with epics, tasks, priorities and acceptance criteria.
+
+Priority definitions:
+- P0
+   Required before proceeding.
+- P1
+   Important for the advanced MVP.
+- P2
+   Advanced capability.
+- P3
+   Future product enhancement.
+Epic 0 – Project foundation
+P0
+ Infrastructure and engineering setup.
+ID	Task	Acceptance criteria
+APEX-001	Create GitHub repository	Repository, README and branch protection
+APEX-002	Initialize monorepo	Frontend, backend and worker structure
+APEX-003	Configure Docker Compose	Application dependencies start consistently
+APEX-004	Configure FastAPI	Health and API version endpoints work
+APEX-005	Initialize Next.js	Frontend communicates with backend
+APEX-006	Configure PostgreSQL	Database connection and migrations work
+APEX-007	Configure Redis	Cache and background-job connectivity
+APEX-008	Configure environment management	Secrets excluded from Git
+APEX-009	Configure CI/CD	Automated linting and tests
+APEX-010	Document architecture	Initial diagrams and ADRs committed
+
+Epic 1 – F1 data platform
+P0
+ Build the foundation for the intelligence system.
+ID	Task	Acceptance criteria
+APEX-011	Define canonical F1 models	Provider-independent schemas
+APEX-012	Implement OpenF1 adapter	Retrieve supported sessions and timing
+APEX-013	Implement Jolpica adapter	Retrieve results and standings
+APEX-014	Implement FastF1 adapter	Retrieve available historical telemetry
+APEX-015	Implement ingestion pipeline	Fetch, validate and normalize
+APEX-016	Implement source provenance	Every record has source metadata
+APEX-017	Implement deduplication	Repeated ingestion creates no duplicates
+APEX-018	Implement caching	Respect provider rate limits
+APEX-019	Implement data quality checks	Missing and conflicting data identified
+APEX-020	Implement historical importer	Import selected seasons and sessions
+
+Epic 2 – F1 domain services
+P0
+ Create the actual motorsport knowledge foundation.
+ID	Task	Acceptance criteria
+APEX-021	Season management	Seasons and calendars
+APEX-022	Driver management	Driver profiles and statistics
+APEX-023	Constructor management	Team profiles and historical data
+APEX-024	Circuit management	Circuit metadata and characteristics
+APEX-025	Session management	Practice, qualifying, sprint and race
+APEX-026	Results management	Session classifications
+APEX-027	Lap analysis service	Lap and sector comparisons
+APEX-028	Tyre stint service	Compound and stint analysis
+APEX-029	Pit-stop service	Pit-stop comparisons
+APEX-030	Race events service	Safety cars, flags and incidents
+
+Epic 3 – Analytical intelligence
+P1
+ Build analytical tools before making them autonomous.
+ID	Task	Acceptance criteria
+APEX-031	Driver pace analysis	Comparable pace metrics
+APEX-032	Sector analysis	Sector-level comparisons
+APEX-033	Tyre degradation model	Baseline regression model
+APEX-034	Lap-time prediction	Validated prediction model
+APEX-035	Strategy calculator	Deterministic pit-stop calculations
+APEX-036	Monte Carlo simulator	Multiple strategic outcomes simulated
+APEX-037	Driver consistency analysis	Variability metrics
+APEX-038	Model evaluation pipeline	Reproducible test results
+APEX-039	Model registry	Versioned models and metrics
+
+Epic 4 – Agentic AI system
+P0
+ This is the heart of the portfolio project.
+ID	Task	Acceptance criteria
+APEX-040	LLM provider abstraction	Switch providers through configuration
+APEX-041	LangGraph orchestrator	Stateful workflow executes
+APEX-042	Define agent state	Validated shared state schema
+APEX-043	Implement tool registry	Typed tools with permissions
+APEX-044	Implement race intelligence agent	Can investigate race events
+APEX-045	Implement performance agent	Uses analytical services
+APEX-046	Implement tyre agent	Uses tyre analysis tools
+APEX-047	Implement strategy agent	Evaluates strategic alternatives
+APEX-048	Implement research agent	Retrieves supporting F1 knowledge
+APEX-049	Implement prediction agent	Invokes ML inference
+APEX-050	Implement verification agent	Checks evidence and consistency
+APEX-051	Implement agent memory	Persistent conversation and workflow state
+APEX-052	Implement retry and recovery	Failed workflows recover safely
+APEX-053	Implement execution limits	Token, time and tool-call budgets
+APEX-054	Implement human approval	Sensitive operations can pause for approval
+
+Epic 5 – RAG and F1 knowledge
+P1
+ID	Task	Acceptance criteria
+APEX-055	Document ingestion	Documents parsed and versioned
+APEX-056	Document chunking	Structure-aware chunks
+APEX-057	Embedding pipeline	Reproducible embedding generation
+APEX-058	Qdrant integration	Vector storage operational
+APEX-059	Hybrid retrieval	Semantic and lexical search
+APEX-060	Metadata filtering	Season and document filters
+APEX-061	Reranking	Relevant passages prioritized
+APEX-062	Citation generation	Answers link to source passages
+APEX-063	RAG evaluation	Retrieval quality benchmarked
+
+Epic 6 – Frontend application
+P1
+ID	Task	Acceptance criteria
+APEX-064	Design system	Consistent UI components
+APEX-065	Dashboard	Season and championship overview
+APEX-066	Race Center	Session and leaderboard display
+APEX-067	Analytics Lab	Interactive performance charts
+APEX-068	Strategy Simulator	Scenario comparison
+APEX-069	F1 Explorer	Drivers, teams and circuits
+APEX-070	AI conversational interface	Context-aware chat
+APEX-071	Agent execution visualization	Tool calls and workflow progress
+APEX-072	Source citations UI	Display supporting evidence
+APEX-073	Responsive interface	Mobile and desktop usability
+
+Epic 7 – Evaluation and production readiness
+P2
+ID	Task	Acceptance criteria
+APEX-074	Agent evaluation dataset	Representative benchmark questions
+APEX-075	Tool selection evaluation	Measure correct tool selection
+APEX-076	Grounded answer evaluation	Check factual support
+APEX-077	ML evaluation reports	Compare models with baselines
+APEX-078	Langfuse integration	Agent traces recorded
+APEX-079	OpenTelemetry integration	Backend observability
+APEX-080	Authentication	Secure user accounts
+APEX-081	Authorization	User and admin permissions
+APEX-082	Rate limiting	Protect public endpoints
+APEX-083	Multi-user isolation	Separate user conversations
+APEX-084	Deployment	Public staging environment
+APEX-085	Cost monitoring	Track usage per workflow and user
+
+This gives us an initial backlog of 85 engineering tasks. It's a starting backlog, not a promise that every task must be completed before the first demo.
+
+13. AI evaluation: how we prove the agent is actually intelligent
+I particularly want to emphasize this because it's something that can separate your project from many AI portfolios.
+
+We should create an evaluation suite from the beginning.
+
+Here are proposed initial targets, not achieved results:
+Metric	Initial target
+Tool selection accuracy	90%+
+Valid structured tool outputs	99%+
+Answer citation correctness	95%+
+Race entity identification	95%+
+Workflow completion rate	95%+
+ML performance	Better than baseline on held-out races
+Unsupported factual claims	Minimize and continuously measure
+Median response latency	Establish baseline, then optimize
+
+We should also create a set of at least 100 benchmark questions covering:
+- Historical F1 questions.
+- Race strategy questions.
+- Driver comparisons.
+- Technical regulation questions.
+- Tyre degradation investigations.
+- Questions with missing information.
+- Ambiguous questions.
+- Questions that require multiple tools.
+The system should know when it doesn't have enough evidence.
+Example evaluation
+Test case: Multi-step strategy investigation
+
+User: "Could Ferrari have gained a position by pitting earlier?"
+
+Race data retrieval
+Passed
+
+Tyre analysis
+Passed
+
+Scenario simulation
+Passed
+
+Evidence verification
+Passed
+
+
+Evaluation result
+
+Illustrative test output, not an actual benchmark.
+4 / 4
+All required workflow stages completed.
+
+We can build automated regression tests to ensure that changing an LLM model or prompt doesn't silently break the system.
+
+14. Development schedule
+Given the size of the project, I would estimate the following for one developer working part-time. These are planning estimates, not deadlines.
+Apex AI development timeline
+Month 1
+
+Foundation and data
+
+
+
+Repository, infrastructure, schemas, provider adapters.
+
+Month 2
+
+F1 data platform
+
+
+
+Historical data, domain services, ingestion and quality.
+
+Month 3
+
+Analytical intelligence
+
+
+
+Driver analysis, tyres, ML baselines and simulations.
+
+Month 4
+
+Agentic AI
+
+
+
+Orchestrator, specialist tools, memory and verification.
+
+Month 5
+
+RAG and frontend
+
+
+
+Knowledge retrieval, dashboard and conversational interface.
+
+Month 6
+
+Evaluation and deployment
+
+
+
+Benchmarking, security, observability and public demo.
+
+Illustrative six-month roadmap. Actual duration depends on weekly availability and scope.
+I'd aim for a functional demo by the end of the third month, even if the advanced multi-agent capabilities are still being developed.

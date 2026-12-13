@@ -1,0 +1,24 @@
+[project]
+name = "apex-api"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "MedAzizSelmi", email = "azizselmi65@gmail.com" }
+]
+requires-python = ">=3.8"
+dependencies = [
+    "apex-core",
+    "fastapi>=0.124.4",
+    "uvicorn[standard]>=0.33.0",
+]
+
+[project.scripts]
+apex-api = "apex_api:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+apex-core = { workspace = true }
