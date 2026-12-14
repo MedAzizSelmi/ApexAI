@@ -1,7 +1,6 @@
-from fastapi.testclient import TestClient
-
 from apex_api import health
 from apex_api.main import app
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
