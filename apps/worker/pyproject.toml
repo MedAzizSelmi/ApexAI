@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "MedAzizSelmi", email = "azizselmi65@gmail.com" }
 ]
-requires-python = ">=3.8"
+requires-python = ">=3.12"
 dependencies = [
     "apex-core",
     "celery>=5.5.3",

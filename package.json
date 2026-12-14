@@ -4,7 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "db:revision": "uv run alembic -c packages/core/alembic.ini revision --autogenerate -m",
+    "db:migrate": "uv run alembic -c packages/core/alembic.ini upgrade head"
   },
   "keywords": [],
   "author": "",
