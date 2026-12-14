@@ -5,6 +5,7 @@ from apex_core.infrastructure.database.models.events import F1Session, Meeting, 
 from apex_core.infrastructure.database.models.platform import (
     DataConflict,
     ExternalId,
+    IngestionRun,
     SessionDataCoverage,
     SourceRecord,
 )
@@ -38,6 +39,7 @@ __all__ = [
     "DriverStanding",
     "ExternalId",
     "F1Session",
+    "IngestionRun",
     "Lap",
     "Meeting",
     "Neutralisation",
