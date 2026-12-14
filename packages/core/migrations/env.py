@@ -1,11 +1,10 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
-
 from apex_core.config import get_settings
 from apex_core.infrastructure.database import models  # noqa: F401  (registers tables)
 from apex_core.infrastructure.database.base import Base
+from sqlalchemy import engine_from_config, pool
 
 config = context.config
 config.set_main_option("sqlalchemy.url", get_settings().database_url)

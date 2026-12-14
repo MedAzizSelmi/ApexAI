@@ -1,11 +1,10 @@
 import time
 
 import redis
-from fastapi import APIRouter, Response, status
-from sqlalchemy import text
-
 from apex_core.config import get_settings
 from apex_core.infrastructure.database.session import engine
+from fastapi import APIRouter, Response, status
+from sqlalchemy import text
 
 router = APIRouter(prefix="/health", tags=["health"])
 
