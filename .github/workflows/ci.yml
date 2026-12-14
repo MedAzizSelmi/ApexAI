@@ -50,8 +50,14 @@ jobs:
         run: uv run ruff format --check .
       - name: Apply migrations
         run: uv run alembic -c packages/core/alembic.ini upgrade head
+      - name: Check models match migrations
+        run: uv run alembic -c packages/core/alembic.ini check
+      - name: Migration round trip
+        run: |
+          uv run alembic -c packages/core/alembic.ini downgrade base
+          uv run alembic -c packages/core/alembic.ini upgrade head
       - name: Tests
-        run: uv run pytest apps/api apps/worker -v
+        run: uv run pytest apps/api apps/worker packages/core -v
 
   web:
     name: Web (lint, typecheck, build)
