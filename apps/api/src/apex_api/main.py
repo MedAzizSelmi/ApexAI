@@ -1,8 +1,17 @@
 from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from apex_api.health import router as health_router
+from apex_core.config import get_settings
 
 app = FastAPI(title="Apex AI API", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 v1 = APIRouter(prefix="/api/v1")
 
