@@ -7,7 +7,13 @@ from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, Text, Un
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from apex_core.domain.f1.enums import ConflictStatus, CoverageStatus, Dataset, EntityType
+from apex_core.domain.f1.enums import (
+    ConflictStatus,
+    CoverageStatus,
+    Dataset,
+    EntityType,
+    RunStatus,
+)
 from apex_core.infrastructure.database.base import Base
 from apex_core.infrastructure.database.models.mixins import IdMixin, TimestampMixin, enum_type
 
@@ -84,3 +90,23 @@ class SessionDataCoverage(IdMixin, TimestampMixin, Base):
     provider_id: Mapped[int | None] = mapped_column(ForeignKey("providers.id", ondelete="SET NULL"))
     record_count: Mapped[int] = mapped_column(server_default="0")
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class IngestionRun(IdMixin, Base):
+    """One execution of an ingestion job: what ran, how it ended, what it changed."""
+
+    __tablename__ = "ingestion_runs"
+
+    provider_id: Mapped[int] = mapped_column(
+        ForeignKey("providers.id", ondelete="RESTRICT"), index=True
+    )
+    job: Mapped[str] = mapped_column(String(100))
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    status: Mapped[RunStatus] = mapped_column(
+        enum_type(RunStatus, "run_status"), server_default=RunStatus.RUNNING.value
+    )
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stats: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    warnings: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
+    error: Mapped[str | None] = mapped_column(Text)

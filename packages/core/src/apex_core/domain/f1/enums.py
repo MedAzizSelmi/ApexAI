@@ -109,3 +109,9 @@ class ConflictStatus(StrEnum):
     OPEN = "open"
     RESOLVED = "resolved"
     ACCEPTED = "accepted"
+
+
+class RunStatus(StrEnum):
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
