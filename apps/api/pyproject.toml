@@ -22,3 +22,8 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 apex-core = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+]
