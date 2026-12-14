@@ -6,8 +6,10 @@ readme = "README.md"
 authors = [
     { name = "MedAzizSelmi", email = "azizselmi65@gmail.com" }
 ]
-requires-python = ">=3.8"
-dependencies = []
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic-settings>=2.8.1",
+]
 
 [project.scripts]
 apex-core = "apex_core:main"
