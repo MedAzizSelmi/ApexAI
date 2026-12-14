@@ -94,10 +94,14 @@ version = "0.1.0"
 source = { editable = "packages/core" }
 dependencies = [
     { name = "pydantic-settings" },
+    { name = "redis" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pydantic-settings", specifier = ">=2.8.1" }]
+requires-dist = [
+    { name = "pydantic-settings", specifier = ">=2.8.1" },
+    { name = "redis", specifier = ">=8.2.0" },
+]
 
 [[package]]
 name = "apex-worker"
