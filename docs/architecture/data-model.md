@@ -209,9 +209,10 @@ Rules:
 
 1. An exact match on a known `external_ids` row wins.
 2. Otherwise, apply the rule above. A **single** candidate matching all checks is auto-linked and logged.
-3. **Zero or several candidates** are never guessed. The record goes into an `unresolved_identity` review queue, and ingestion of that record is held.
+3. **Several candidates, or a contradiction** (for example the car number belongs to a differently named driver, or meeting dates disagree), are never guessed. The identity is *held*: it's reported as a warning, and every record depending on it is skipped. A persistent review queue may follow in APEX-019.
+4. **Zero candidates** means a genuinely new entity (for example an FP1-only rookie). A later provider then matches it by name. *(Amended during APEX-012: the original draft held this case too, which would have dropped real practice data.)*
 
-Resolution decisions are covered by unit tests with known historical edge cases, such as reused car numbers, the #1 champion number, mid-season driver swaps and team rebrands.
+The rules are implemented in `ingestion/identity_rules.py`. Resolution decisions are covered by unit tests with known historical edge cases, such as reused car numbers, the #1 champion number, mid-season driver swaps and team rebrands.
 
 ---
 

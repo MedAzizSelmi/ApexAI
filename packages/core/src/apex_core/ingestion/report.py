@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -18,6 +18,7 @@ class IngestionReport:
         default_factory=lambda: defaultdict(lambda: defaultdict(int))
     )
     warnings: list[str] = field(default_factory=list)
+    identity: Counter[str] = field(default_factory=Counter)
     source_records_new: int = 0
     source_records_seen: int = 0
 
@@ -31,5 +32,6 @@ class IngestionReport:
         return {
             "source_records": {"new": self.source_records_new, "seen": self.source_records_seen},
             "entities": {name: dict(per) for name, per in sorted(self.counts.items())},
+            "identity": dict(sorted(self.identity.items())),
             "totals": {o.value: self.total(o) for o in Outcome},
         }

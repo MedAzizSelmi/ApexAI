@@ -78,6 +78,8 @@ class PitStop(IdMixin, ProvenanceMixin, Base):
 
 class RaceControlMessage(IdMixin, ProvenanceMixin, Base):
     __tablename__ = "race_control_messages"
+    # The same message at the same instant is the same event: makes re-ingestion idempotent.
+    __table_args__ = (UniqueConstraint("session_id", "occurred_at", "message"),)
 
     session_id: Mapped[int] = mapped_column(
         ForeignKey("sessions.id", ondelete="CASCADE"), index=True

@@ -1,0 +1,54 @@
+[
+ {
+  "category": "Flag",
+  "date": "2023-07-02T13:03:00+00:00",
+  "driver_number": null,
+  "flag": "GREEN",
+  "lap_number": 1,
+  "message": "GREEN LIGHT - PIT EXIT OPEN",
+  "qualifying_phase": null,
+  "scope": "Track",
+  "sector": null,
+  "session_key": 9155,
+  "meeting_key": 1215
+ },
+ {
+  "category": "SafetyCar",
+  "date": "2023-07-02T13:05:00+00:00",
+  "driver_number": null,
+  "flag": null,
+  "lap_number": 2,
+  "message": "SAFETY CAR DEPLOYED",
+  "qualifying_phase": null,
+  "scope": "Track",
+  "sector": null,
+  "session_key": 9155,
+  "meeting_key": 1215
+ },
+ {
+  "category": "SafetyCar",
+  "date": "2023-07-02T13:07:00+00:00",
+  "driver_number": null,
+  "flag": null,
+  "lap_number": 3,
+  "message": "SAFETY CAR IN THIS LAP",
+  "qualifying_phase": null,
+  "scope": "Track",
+  "sector": null,
+  "session_key": 9155,
+  "meeting_key": 1215
+ },
+ {
+  "category": "Flag",
+  "date": "2023-07-02T13:08:00+00:00",
+  "driver_number": 1,
+  "flag": "BLACK AND WHITE",
+  "lap_number": 4,
+  "message": "BLACK AND WHITE FLAG FOR CAR 1 (VER) - TRACK LIMITS",
+  "qualifying_phase": null,
+  "scope": "Driver",
+  "sector": null,
+  "session_key": 9155,
+  "meeting_key": 1215
+ }
+]
