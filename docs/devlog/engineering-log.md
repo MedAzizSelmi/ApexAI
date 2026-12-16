@@ -142,6 +142,30 @@ Each entry is written so it can become a devlog post or an interview story.
   accepts too much looks exactly like a system that works. Test the tester: every check
   needs a case it must reject, built from realistic data, not toy numbers.
 
+## First measured fix: stint conditions, numbering, concise answers
+
+- Baseline after the verifier fixes: **48/53**. Target: `aus-2025-pace-nor-ver`, failing on
+  the drying-track explanation and "Stint 4".
+- `compare_stint_pace` now labels each stint's conditions from the weather samples during
+  its laps plus the compound (inters with no rain = drying), adds a caveat when conditions
+  change, and numbers stints 1..n in lap order. The prompt asks for a one-sentence answer
+  first, under ~200 words, unrepresentative stints in one line.
+- The prompt changed, so the config fingerprint changed: the gain is measured with a full
+  run and `compare`, not one hand-picked answer.
+- **First check failed, for a reason I hadn't predicted.** The answer still said "Stint 4",
+  yet renumbering made a provider "4" impossible. Printing the tool data showed six *valid*
+  stints per driver: OpenF1 had split the safety-car start into one-lap stints on laps 1,
+  2 and 3, on the same intermediates. The eval check was right (a driver with 3 real stints
+  shouldn't have a "Stint 4"); my diagnosis of *why* had been wrong. Fix: join adjacent
+  same-compound stints with no pit stop between them, in the tool, leaving stored data raw.
+- **A check loosened, with its reason recorded.** The model wrote "changing track
+  conditions drove the trends, not tyre wear": correct, since rain flags were mixed during
+  that stint, so the tool said "changing", not "drying". The case now accepts "changing
+  conditions" and its note says why. Loosening a check is legitimate only with evidence
+  from the data, never to make a number go up.
+- **A test that passed here and failed on the author's machine**: an unordered `.first()`
+  picked a different driver's stint. PostgreSQL guarantees no row order without ORDER BY.
+
 ## Next
 
 Baseline run → fix drying-track explanation, stint numbering, answer length → measure.

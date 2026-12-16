@@ -280,11 +280,11 @@ id = "aus-2025-pace-nor-ver"
 category = "pace"
 tags = ["smoke"]
 question = "How did Norris's tyre pace compare to Verstappen's in the 2025 Australian Grand Prix?"
-note = "The first live question. Wet-dry-wet race: negative lap-time trends on intermediates come from the drying track, not the tyres. Provider stint numbers start at 4 because of broken fragments."
+note = "The first live question. Wet-dry-wet race: negative lap-time trends on intermediates come from the track, not the tyres ('changing conditions' accepted: rain flags were mixed in that stint). Real stints per driver: 3 (inters, slicks, inters); OpenF1 split the opening laps into one-lap fragments, so a 'Stint 4' means fragments weren't joined."
 [case.expect]
 tools = ["compare_stint_pace"]
 qualifies_unrepresentative = true
-includes_any = [["drying", "track evolution", "track improv", "conditions improv", "rubbering"]]
+includes_any = [["drying", "track evolution", "track improv", "conditions improv", "rubbering", "changing conditions", "changing track"]]
 not_matches = ['\bstint\s*[4-9]\b']
 max_words = 300
 rubric = "Leads with a one-sentence verdict, explains that falling lap times on intermediates reflect the drying track rather than tyre behaviour, and doesn't present stints with few clean laps as solid evidence."

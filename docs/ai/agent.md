@@ -77,3 +77,18 @@ Providers are sometimes briefly unavailable. For example, a newly released model
 - One agent with four tools. The blueprint's specialist agents (strategy, tyre, research/RAG, prediction) come in Epic 4, built on this same tool contract.
 - No streaming yet. The chat UI will stream each step over WebSocket.
 - An **evaluation set** (benchmark questions with expected tool calls and facts) is the next quality step, so model or prompt changes can be measured (Epic 7).
+
+## Stint conditions and numbering
+
+`compare_stint_pace` labels each stint with its track **conditions**, from the weather
+samples taken during its laps and the tyre compound: `dry`, `wet`, `drying` (intermediates
+or wets with no rain falling), `changing` (rain in some samples, or rain on slicks) or
+`unknown` (no samples). When any stint is drying or changing, a caveat tells the model that
+trends there reflect the track, not tyre wear. Stints are numbered 1, 2, 3 in lap order;
+provider numbers aren't shown because they can skip (contradictory fragments excluded).
+
+**Fragments are joined.** OpenF1 can split one real stint into pieces (Australia 2025: one-lap
+"stints" on laps 1, 2 and 3 behind the safety car, then the same tyres to lap 33). Adjacent
+stints on the same compound are joined unless a pit stop separates them; without pit data,
+a stint starting on fresh tyres (age 0) counts as a real change. Stored data stays exactly
+as the provider sent it: joining is analysis, done in the tool, and reported in a caveat.

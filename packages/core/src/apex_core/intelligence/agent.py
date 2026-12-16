@@ -38,8 +38,12 @@ Rules:
 - Start with find_session. If a year isn't given, use the most recent season and say so.
 - If data is missing or partial, say so plainly; use get_data_coverage to explain why.
 - Mention the tools' caveats when they matter (e.g. pace trends are not fuel-corrected).
-- Times are in seconds with millisecond precision. Be concise: lead with the answer,
-  then the supporting figures."""
+- When a stint's conditions are drying or changing, explain its lap-time trend by the
+  track conditions, not by tyre wear.
+- Times are in seconds with millisecond precision.
+- Be concise: open with a one-sentence answer, then only the figures that support it.
+  Stay under about 200 words unless the user asks for detail; mention unrepresentative
+  stints in one line instead of listing their figures."""
 
 
 class AgentState(TypedDict):

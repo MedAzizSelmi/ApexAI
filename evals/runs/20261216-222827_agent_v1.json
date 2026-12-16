@@ -1,0 +1,373 @@
+{
+  "dataset": "agent_v1",
+  "created_at": "2026-12-16T22:28:27+00:00",
+  "config": {
+    "llm_model": "gemini/gemini-3.5-flash",
+    "llm_fallback_model": "gemini/gemini-3.5-flash-lite",
+    "fingerprint": "f94b682bf061"
+  },
+  "complete": true,
+  "summary": {
+    "cases": 1,
+    "scored": 1,
+    "passed": 0,
+    "errors": 0,
+    "score": 0.0,
+    "by_category": {
+      "pace": {
+        "passed": 0,
+        "run": 1
+      }
+    },
+    "failing_checks": {
+      "includes_any": 1,
+      "not_matches": 1
+    },
+    "grounded_rate": 1.0,
+    "mean_tool_calls": 2.0,
+    "median_seconds": 29.0,
+    "tokens": {
+      "prompt_tokens": 4530,
+      "completion_tokens": 363
+    },
+    "models": {
+      "gemini/gemini-3.5-flash-lite": 1
+    },
+    "judge": null
+  },
+  "cases": [
+    {
+      "id": "aus-2025-pace-nor-ver",
+      "category": "pace",
+      "tags": [
+        "smoke"
+      ],
+      "question": "How did Norris's tyre pace compare to Verstappen's in the 2025 Australian Grand Prix?",
+      "answer": "Lando Norris held a pace advantage over Max Verstappen in their representative intermediate stints during the 2025 Australian Grand Prix.\n\nIn Stint 4 (Intermediate compound, running across laps 4\u201333 in changing conditions), Norris recorded a mean lap time of 89.862 s (median 90.049 s, best 87.495 s, and a trend of -0.179 s/lap) compared to Verstappen's mean of 90.602 s (median 90.766 s, best 88.046 s, and a trend of -0.175 s/lap). \n\nIn Stint 6 (Intermediate compound, running across laps 44\u201357 in changing conditions), Norris achieved a mean lap time of 89.856 s (median 89.428 s, best 87.126 s, and a trend of -0.423 s/lap) against Verstappen's mean of 88.764 s (median 88.538 s, best 87.400 s, and a trend of -0.810 s/lap). \n\n*Note: Stint pace trends are not fuel-corrected, and changing track conditions primarily drove lap-time trends rather than tyre wear.*",
+      "trace": [
+        {
+          "tool": "find_session",
+          "arguments": {
+            "year": 2025,
+            "session": "race",
+            "grand_prix": "Australia"
+          },
+          "ok": true,
+          "error": null,
+          "ms": 231.3
+        },
+        {
+          "tool": "compare_stint_pace",
+          "arguments": {
+            "drivers": [
+              "NOR",
+              "VER"
+            ],
+            "session_id": 807
+          },
+          "ok": true,
+          "error": null,
+          "ms": 60.1
+        }
+      ],
+      "observations": [
+        {
+          "tool": "find_session",
+          "data": {
+            "session_id": 807,
+            "label": "2025 Australian Grand Prix, race",
+            "round": 1,
+            "circuit": "Albert Park Grand Prix Circuit",
+            "country": "Australia",
+            "date": "2025-03-16",
+            "status": "completed",
+            "data_coverage": {
+              "laps": {
+                "status": "available",
+                "records": 928,
+                "provider": "openf1"
+              },
+              "pit_stops": {
+                "status": "available",
+                "records": 82,
+                "provider": "openf1"
+              },
+              "race_control": {
+                "status": "available",
+                "records": 115,
+                "provider": "openf1"
+              },
+              "results": {
+                "status": "available",
+                "records": 20,
+                "provider": "jolpica"
+              },
+              "stints": {
+                "status": "partial",
+                "records": 101,
+                "provider": "openf1"
+              },
+              "weather": {
+                "status": "available",
+                "records": 178,
+                "provider": "openf1"
+              }
+            }
+          },
+          "caveats": []
+        },
+        {
+          "tool": "compare_stint_pace",
+          "data": {
+            "session": "2025 Australian Grand Prix, race",
+            "drivers": [
+              {
+                "driver": "Lando Norris",
+                "code": "NOR",
+                "team": "McLaren",
+                "stints": [
+                  {
+                    "stint": 1,
+                    "compound": "intermediate",
+                    "laps": "1-1",
+                    "conditions": "drying",
+                    "tyre_age_at_start": 0,
+                    "clean_laps": 1,
+                    "representative": false,
+                    "excluded_laps": 0,
+                    "mean_s": 117.43,
+                    "median_s": 117.43,
+                    "best_s": 117.43,
+                    "trend_s_per_lap": null
+                  },
+                  {
+                    "stint": 2,
+                    "compound": "intermediate",
+                    "laps": "2-2",
+                    "conditions": "changing",
+                    "tyre_age_at_start": 2,
+                    "clean_laps": 0,
+                    "representative": false,
+                    "excluded_laps": 1,
+                    "mean_s": null,
+                    "median_s": null,
+                    "best_s": null,
+                    "trend_s_per_lap": null
+                  },
+                  {
+                    "stint": 3,
+                    "compound": "intermediate",
+                    "laps": "3-3",
+                    "conditions": "changing",
+                    "tyre_age_at_start": 3,
+                    "clean_laps": 0,
+                    "representative": false,
+                    "excluded_laps": 1,
+                    "mean_s": null,
+                    "median_s": null,
+                    "best_s": null,
+                    "trend_s_per_lap": null
+                  },
+                  {
+                    "stint": 4,
+                    "compound": "intermediate",
+                    "laps": "4-33",
+                    "conditions": "changing",
+                    "tyre_age_at_start": 4,
+                    "clean_laps": 24,
+                    "representative": true,
+                    "excluded_laps": 6,
+                    "mean_s": 89.862,
+                    "median_s": 90.049,
+                    "best_s": 87.495,
+                    "trend_s_per_lap": -0.179
+                  },
+                  {
+                    "stint": 5,
+                    "compound": "hard",
+                    "laps": "34-43",
+                    "conditions": "dry",
+                    "tyre_age_at_start": 1,
+                    "clean_laps": 2,
+                    "representative": false,
+                    "excluded_laps": 8,
+                    "mean_s": 82.982,
+                    "median_s": 82.982,
+                    "best_s": 82.167,
+                    "trend_s_per_lap": null
+                  },
+                  {
+                    "stint": 6,
+                    "compound": "intermediate",
+                    "laps": "44-57",
+                    "conditions": "changing",
+                    "tyre_age_at_start": 0,
+                    "clean_laps": 7,
+                    "representative": true,
+                    "excluded_laps": 7,
+                    "mean_s": 89.856,
+                    "median_s": 89.428,
+                    "best_s": 87.126,
+                    "trend_s_per_lap": -0.423
+                  }
+                ]
+              },
+              {
+                "driver": "Max Verstappen",
+                "code": "VER",
+                "team": "Red Bull",
+                "stints": [
+                  {
+                    "stint": 1,
+                    "compound": "intermediate",
+                    "laps": "1-1",
+                    "conditions": "drying",
+                    "tyre_age_at_start": 0,
+                    "clean_laps": 1,
+                    "representative": false,
+                    "excluded_laps": 0,
+                    "mean_s": 119.704,
+                    "median_s": 119.704,
+                    "best_s": 119.704,
+                    "trend_s_per_lap": null
+                  },
+                  {
+                    "stint": 2,
+                    "compound": "intermediate",
+                    "laps": "2-2",
+                    "conditions": "changing",
+                    "tyre_age_at_start": 2,
+                    "clean_laps": 0,
+                    "representative": false,
+                    "excluded_laps": 1,
+                    "mean_s": null,
+                    "median_s": null,
+                    "best_s": null,
+                    "trend_s_per_lap": null
+                  },
+                  {
+                    "stint": 3,
+                    "compound": "intermediate",
+                    "laps": "3-3",
+                    "conditions": "changing",
+                    "tyre_age_at_start": 3,
+                    "clean_laps": 0,
+                    "representative": false,
+                    "excluded_laps": 1,
+                    "mean_s": null,
+                    "median_s": null,
+                    "best_s": null,
+                    "trend_s_per_lap": null
+                  },
+                  {
+                    "stint": 4,
+                    "compound": "intermediate",
+                    "laps": "4-33",
+                    "conditions": "changing",
+                    "tyre_age_at_start": 4,
+                    "clean_laps": 24,
+                    "representative": true,
+                    "excluded_laps": 6,
+                    "mean_s": 90.602,
+                    "median_s": 90.766,
+                    "best_s": 88.046,
+                    "trend_s_per_lap": -0.175
+                  },
+                  {
+                    "stint": 5,
+                    "compound": "medium",
+                    "laps": "34-45",
+                    "conditions": "changing",
+                    "tyre_age_at_start": 0,
+                    "clean_laps": 3,
+                    "representative": false,
+                    "excluded_laps": 9,
+                    "mean_s": 85.062,
+                    "median_s": 85.317,
+                    "best_s": 83.081,
+                    "trend_s_per_lap": null
+                  },
+                  {
+                    "stint": 6,
+                    "compound": "intermediate",
+                    "laps": "46-57",
+                    "conditions": "changing",
+                    "tyre_age_at_start": 0,
+                    "clean_laps": 5,
+                    "representative": true,
+                    "excluded_laps": 7,
+                    "mean_s": 88.764,
+                    "median_s": 88.538,
+                    "best_s": 87.4,
+                    "trend_s_per_lap": -0.81
+                  }
+                ]
+              }
+            ]
+          },
+          "caveats": [
+            "Clean laps exclude in-laps, out-laps, deleted laps and laps more than 7% slower than the stint's fastest lap. Safety-car and VSC periods are not identified directly: their laps are excluded only because they are slow. The trend is a least-squares slope of lap time against tyre age. It is NOT fuel-corrected: cars get lighter as fuel burns, which makes them faster, so the trend understates pure tyre degradation. A stint marked representative=false has too few clean laps for its averages or trend to be reliable.",
+            "Some provider stint records for this session were contradictory and are excluded.",
+            "Some stints ran in changing conditions (see each stint's 'conditions'). There, lap-time trends mostly show the track, not tyre wear: falling lap times on intermediates or wets usually mean the track is drying; rising times on slicks usually mean rain. Don't read those trends as tyre degradation."
+          ]
+        }
+      ],
+      "grounding": {
+        "checked": 16,
+        "unsupported": [],
+        "grounded": true
+      },
+      "usage": {
+        "prompt_tokens": 4530,
+        "completion_tokens": 363
+      },
+      "models": [
+        "gemini/gemini-3.5-flash-lite"
+      ],
+      "revisions": 0,
+      "seconds": 28.96,
+      "status": "failed",
+      "checks": [
+        {
+          "check": "answered",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "check": "tools",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "check": "includes_any:drying|track evolution|track improv|conditions improv|rubbering",
+          "passed": false,
+          "detail": "none of ['drying', 'track evolution', 'track improv', 'conditions improv', 'rubbering'] in answer"
+        },
+        {
+          "check": "not_matches:\\bstint\\s*[4-9]\\b",
+          "passed": false,
+          "detail": "found 'Stint 4'"
+        },
+        {
+          "check": "max_words",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "check": "grounded",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "check": "qualifies_unrepresentative",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "failed_checks": [
+        "includes_any:drying|track evolution|track improv|conditions improv|rubbering: none of ['drying', 'track evolution', 'track improv', 'conditions improv', 'rubbering'] in answer",
+        "not_matches:\\bstint\\s*[4-9]\\b: found 'Stint 4'"
+      ]
+    }
+  ]
+}
