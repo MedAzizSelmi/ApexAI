@@ -66,6 +66,7 @@ uv run python -m apex_core.evaluation run                       # all 53 cases
 uv run python -m apex_core.evaluation run --case aus-2025-pace-nor-ver
 uv run python -m apex_core.evaluation compare evals/runs/<old>.json evals/runs/<new>.json
 uv run python -m apex_core.evaluation rescore evals/runs/<file>.json   # current checks + verifier, no model calls
+uv run python -m apex_core.evaluation explain evals/runs/<file>.json <case-id>   # where could each unsupported figure come from?
 ```
 
 - **Rate limits and quotas.** Cases run one at a time with a 4 s pause (`--pause`). If the

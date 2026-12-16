@@ -129,6 +129,15 @@ Each entry is written so it can become a devlog post or an interview story.
   forbids figures no tool returned. The regression test uses evidence on which the old rule
   accepts both figures. `rescore` now re-runs the current verifier on saved tool data, so
   the baseline is re-judged honestly without model calls.
+- **A third hole, found while building `explain`** (traces each unsupported figure to the
+  values or pairs that could produce it): the figure pattern refused a match when a "."
+  followed, so any figure ending a sentence ("averaged 89.862.") was never checked.
+- **A fix that broke something, caught by the next tool.** The stricter rule "regressed"
+  two pace answers. `explain` showed why in seconds: "Trend: -0.055" next to evidence
+  `trend_s_per_lap=-0.055`. Figures are read without their sign, so every negative value
+  failed a direct match; the old rule had only passed them through a meaningless
+  cross-field difference (-0.055 minus a gap of 0.0). Fixed by comparing magnitudes.
+  Two bugs had been cancelling each other out.
 - **Lesson:** "100% grounded" was a metric I trusted because I built it. A check that
   accepts too much looks exactly like a system that works. Test the tester: every check
   needs a case it must reject, built from realistic data, not toy numbers.

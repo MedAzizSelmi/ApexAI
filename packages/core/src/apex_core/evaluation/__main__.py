@@ -6,6 +6,7 @@ uv run python -m apex_core.evaluation run                        # the full data
 uv run python -m apex_core.evaluation run --resume evals/runs/<file>.json
 uv run python -m apex_core.evaluation rescore evals/runs/<file>.json
 uv run python -m apex_core.evaluation compare <old>.json <new>.json
+uv run python -m apex_core.evaluation explain evals/runs/<file>.json <case-id>
 """
 
 from __future__ import annotations
@@ -122,6 +123,38 @@ def cmd_rescore(args: argparse.Namespace) -> None:
     print(format_summary(run))
 
 
+def cmd_explain(args: argparse.Namespace) -> None:
+    """Where could each unsupported figure of a case have come from? Lists tool values and
+    pairs of values (any field) that produce it, to tell a real analysis error from a rule
+    that is too strict."""
+    from itertools import combinations
+
+    from apex_core.intelligence.grounding import evidence_values, figures_in
+
+    run = load_run(Path(args.run))
+    record = next((r for r in run["cases"] if r["id"] == args.case), None)
+    if record is None:
+        sys.exit(f"No case {args.case!r} in {args.run}.")
+    evidence = [p for obs in record.get("observations", []) for p in evidence_values(obs["data"])]
+    unsupported = set((record.get("grounding") or {}).get("unsupported", []))
+    print(f"{record['id']}: {len(evidence)} evidence values\n")
+    for figure in figures_in(record.get("answer") or ""):
+        if figure.text not in unsupported:
+            continue
+        tolerance = 0.5 * 10 ** (-figure.decimals) + 1e-9
+        context = (record["answer"].split(figure.text)[0][-70:] + figure.text).replace("\n", " ")
+        print(f"{figure.text}   ...{context}")
+        direct = [f"{k}={v}" for k, v in evidence if abs(abs(v) - figure.value) <= tolerance]
+        pairs = [
+            f"{ka}={a} - {kb}={b}" + ("" if ka == kb else "   [different fields]")
+            for (ka, a), (kb, b) in combinations(evidence, 2)
+            if abs(abs(a - b) - figure.value) <= tolerance
+        ]
+        for line in (direct + pairs)[:8] or ["no value or pair of values produces it"]:
+            print(f"    {line}")
+        print()
+
+
 def cmd_compare(args: argparse.Namespace) -> None:
     print(compare_runs(load_run(Path(args.old)), load_run(Path(args.new))))
 
@@ -153,6 +186,11 @@ def main() -> None:
     p_rescore = sub.add_parser("rescore", help="re-apply current checks to a saved run")
     p_rescore.add_argument("run")
     p_rescore.set_defaults(func=cmd_rescore)
+
+    p_explain = sub.add_parser("explain", help="trace a case's unsupported figures")
+    p_explain.add_argument("run")
+    p_explain.add_argument("case")
+    p_explain.set_defaults(func=cmd_explain)
 
     p_compare = sub.add_parser("compare", help="what changed between two runs")
     p_compare.add_argument("old")

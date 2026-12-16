@@ -14,8 +14,10 @@ from dataclasses import dataclass, field
 from itertools import combinations
 from typing import Any
 
+# Not followed by a digit or ".digit": a sentence-ending period ("averaged 89.862.") used
+# to stop the match, so figures at the end of a sentence went unchecked.
 _FIGURE = re.compile(
-    r"(?<![\w.:])(?:(?P<min>\d{1,2}):(?P<sec>\d{2}\.\d{1,3})|(?P<dec>\d+\.\d{1,3}))(?![\d.])"
+    r"(?<![\w.:])(?:(?P<min>\d{1,2}):(?P<sec>\d{2}\.\d{1,3})|(?P<dec>\d+\.\d{1,3}))(?!\d|\.\d)"
 )
 
 
@@ -95,7 +97,9 @@ def verify(answer: str, evidence: Evidence) -> GroundingReport:
     by_field: dict[str, list[float]] = {}
     for key, value in evidence:
         by_field.setdefault(key, []).append(value)
-    values = [v for _, v in evidence]
+    # Figures are read without their sign ("trend -0.055" -> 0.055), so compare magnitudes:
+    # otherwise every negative value (improving trends, negative gaps) looks unsupported.
+    values = [abs(v) for _, v in evidence]
     differences = {abs(a - b) for group in by_field.values() for a, b in combinations(group, 2)}
     for figure in figures_in(answer):
         report.checked += 1

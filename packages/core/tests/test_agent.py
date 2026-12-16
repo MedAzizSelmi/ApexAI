@@ -105,6 +105,15 @@ def test_grounding_accepts_rounding_and_differences():
     assert verify("80.97 vs 81.40: 0.436 s apart, best 1:20.965", evidence).grounded
     assert verify("79.999", evidence).unsupported == ["79.999"]
     assert [f.text for f in figures_in("P3 in 2023, lap 45")] == []  # integers aren't checked
+    # live (Monaco 2024): "Trend: -0.055" was rejected because figures are read unsigned
+    trends = evidence_values({"stints": [{"trend_s_per_lap": -0.055}, {"trend_s_per_lap": 0.02}]})
+    assert verify("Trend: -0.055 s/lap, then +0.020", trends).grounded
+    # live gap: a figure ending a sentence was never checked
+    assert [f.text for f in figures_in("He averaged 89.862. Best 1:27.126.")] == [
+        "89.862",
+        "1:27.126",
+    ]
+    assert [f.text for f in figures_in("version 1.2.3 and 10.5.1")] == []  # not figures
 
 
 def test_grounding_rejects_figures_assembled_from_unrelated_numbers():
