@@ -12,15 +12,18 @@ from apex_core.infrastructure.providers.http import RawResponse
 
 @dataclass(frozen=True)
 class CoverageObservation:
-    """The adapter asked for `dataset` of `session` and got `record_count` records.
+    """The adapter asked for `dataset` of `session` and got `record_count` usable records.
 
     Zero is meaningful: the data was requested and does not exist (data-model.md, D7).
+    `issues` counts provider rows that were rejected or flagged as conflicting: when
+    it's non-zero, the dataset is only *partially* reliable for this session.
     """
 
     provider: str
     session: SourceRef
     dataset: Dataset
     record_count: int
+    issues: int = 0
 
 
 @dataclass

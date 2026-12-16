@@ -170,3 +170,46 @@ def test_a_404_means_no_data():
         clock=lambda: 0.0,
     )
     assert client.fetch("laps", session_key=1).payload == []
+
+
+# --------------------------------------------------------------------------- live-data regression
+
+
+def test_contradictory_stints_from_the_2025_australian_gp():
+    """Real rows: the wet start produced inverted and overlapping stint fragments."""
+    from apex_core.domain.f1.enums import QualityStatus
+
+    session = OSession.model_validate(
+        {
+            "session_key": 9693,
+            "meeting_key": 1254,
+            "year": 2025,
+            "session_name": "Race",
+            "date_start": "2025-03-16T04:00:00+00:00",
+        }
+    )
+    mapped = map_session_data(session, {"stints": raw("stints", load("stints_9693_excerpt.json"))})
+
+    # Exactly the 5 rejections seen in the live run.
+    rejected = sorted(
+        w.split("stint ")[1].split(":")[0] for w in mapped.warnings if "rejected" in w
+    )
+    assert rejected == ["#30/3", "#5/3", "#5/5", "#87/3", "#87/5"]
+
+    stints = of_type(mapped.records, StintRecord)
+    assert len(stints) == 16
+    conflicting = sorted(
+        (s.driver.external_id, s.stint_number)
+        for s in stints
+        if s.provenance.quality_status is QualityStatus.CONFLICTING
+    )
+    # Lawson's stints 2 and 4 both claim lap 2: kept as evidence, never trusted.
+    assert conflicting == [("30", 2), ("30", 4)]
+    assert any("car #30" in w and "overlap" in w for w in mapped.warnings)
+
+    # The long stints after the opening chaos are untouched.
+    lawson_inters = next(s for s in stints if s.driver.external_id == "30" and s.stint_number == 6)
+    assert lawson_inters.provenance.quality_status is QualityStatus.CONFIRMED
+
+    (coverage,) = mapped.coverage
+    assert (coverage.record_count, coverage.issues) == (16, 5 + 2)

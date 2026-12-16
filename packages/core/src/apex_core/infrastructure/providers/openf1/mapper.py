@@ -24,6 +24,7 @@ from apex_core.domain.f1.enums import (
     LicenseClass,
     MeetingFormat,
     MessageScope,
+    QualityStatus,
     SessionStatus,
     SessionType,
 )
@@ -391,7 +392,11 @@ def map_session_data(session: OSession, payloads: dict[str, RawResponse]) -> Map
                     stationary_duration_ms=to_ms(p.stop_duration),
                 ):
                     count += 1
-        out.coverage.append(CoverageObservation(PROVIDER, sref, Dataset.PIT_STOPS, count))
+        out.coverage.append(
+            CoverageObservation(
+                PROVIDER, sref, Dataset.PIT_STOPS, count, issues=len(raw.payload) - count
+            )
+        )
 
     # ---- laps
     if "laps" in payloads:
@@ -419,13 +424,17 @@ def map_session_data(session: OSession, payloads: dict[str, RawResponse]) -> Map
                 speed_trap_kph=lap.st_speed,
             ):
                 count += 1
-        out.coverage.append(CoverageObservation(PROVIDER, sref, Dataset.LAPS, count))
+        out.coverage.append(
+            CoverageObservation(
+                PROVIDER, sref, Dataset.LAPS, count, issues=len(raw.payload) - count
+            )
+        )
 
     # ---- stints
     if "stints" in payloads:
         raw = payloads["stints"]
         prov = provenance_for(raw)
-        count = 0
+        stints: list[StintRecord] = []
         for stint in parse_rows(OStint, raw, f"{tag} stints", out.warnings):
             label = f"{tag} stint #{stint.driver_number}/{stint.stint_number}"
             if stint.lap_start is None:
@@ -434,7 +443,7 @@ def map_session_data(session: OSession, payloads: dict[str, RawResponse]) -> Map
             compound = COMPOUNDS.get((stint.compound or "").strip().upper(), Compound.UNKNOWN)
             if stint.compound and compound is Compound.UNKNOWN:
                 out.warnings.append(f"{label}: unrecognised compound {stint.compound!r}")
-            if build(
+            record = build(
                 out,
                 label,
                 StintRecord,
@@ -446,9 +455,20 @@ def map_session_data(session: OSession, payloads: dict[str, RawResponse]) -> Map
                 lap_start=stint.lap_start,
                 lap_end=stint.lap_end,
                 tyre_age_at_start=stint.tyre_age_at_start,
-            ):
-                count += 1
-        out.coverage.append(CoverageObservation(PROVIDER, sref, Dataset.STINTS, count))
+            )
+            if record is not None:
+                stints.append(record)
+
+        flagged = flag_overlapping_stints(stints, out, tag)
+        out.coverage.append(
+            CoverageObservation(
+                PROVIDER,
+                sref,
+                Dataset.STINTS,
+                len(stints),
+                issues=(len(raw.payload) - len(stints)) + flagged,
+            )
+        )
 
     # ---- race control
     if "race_control" in payloads:
@@ -472,7 +492,11 @@ def map_session_data(session: OSession, payloads: dict[str, RawResponse]) -> Map
                 driver=driver_ref(msg.driver_number, year) if msg.driver_number else None,
             ):
                 count += 1
-        out.coverage.append(CoverageObservation(PROVIDER, sref, Dataset.RACE_CONTROL, count))
+        out.coverage.append(
+            CoverageObservation(
+                PROVIDER, sref, Dataset.RACE_CONTROL, count, issues=len(raw.payload) - count
+            )
+        )
 
     # ---- weather
     if "weather" in payloads:
@@ -496,9 +520,63 @@ def map_session_data(session: OSession, payloads: dict[str, RawResponse]) -> Map
                 wind_direction_deg=w.wind_direction % 360 if w.wind_direction is not None else None,
             ):
                 count += 1
-        out.coverage.append(CoverageObservation(PROVIDER, sref, Dataset.WEATHER, count))
+        out.coverage.append(
+            CoverageObservation(
+                PROVIDER, sref, Dataset.WEATHER, count, issues=len(raw.payload) - count
+            )
+        )
 
     return out
+
+
+def overlapping_stints(stints: list[StintRecord]) -> set[int]:
+    """Indices of stints whose lap range overlaps another stint of the same driver.
+
+    One car can't be on two tyre sets during the same lap, so an overlap means the feed
+    contradicts itself (seen in live data at the wet 2025 Australian GP start).
+    """
+    flagged: set[int] = set()
+    by_driver: dict[str, list[int]] = defaultdict(list)
+    for index, stint in enumerate(stints):
+        by_driver[stint.driver.external_id].append(index)
+    for indices in by_driver.values():
+        for pos, i in enumerate(indices):
+            a = stints[i]
+            a_end = a.lap_end if a.lap_end is not None else 10**6
+            for j in indices[pos + 1 :]:
+                b = stints[j]
+                b_end = b.lap_end if b.lap_end is not None else 10**6
+                if a.lap_start <= b_end and b.lap_start <= a_end:
+                    flagged.update((i, j))
+    return flagged
+
+
+def flag_overlapping_stints(stints: list[StintRecord], out: MappedRecords, tag: str) -> int:
+    """Keep overlapping stints as evidence, but mark them `conflicting`. Returns how many."""
+    flagged = overlapping_stints(stints)
+    if not flagged:
+        return 0
+    replacements = {}
+    per_driver: dict[str, list[StintRecord]] = defaultdict(list)
+    for index in sorted(flagged):
+        stint = stints[index]
+        per_driver[stint.driver.external_id].append(stint)
+        replacements[id(stint)] = stint.model_copy(
+            update={
+                "provenance": stint.provenance.model_copy(
+                    update={"quality_status": QualityStatus.CONFLICTING}
+                )
+            }
+        )
+    out.records = [replacements.get(id(r), r) for r in out.records]
+    for driver, conflicting in per_driver.items():
+        described = ", ".join(
+            f"#{s.stint_number} (laps {s.lap_start}-{s.lap_end})" for s in conflicting
+        )
+        out.warnings.append(
+            f"{tag} stints for car #{driver}: {described} overlap; flagged as conflicting"
+        )
+    return len(flagged)
 
 
 def _names(driver: ODriver) -> tuple[str | None, str | None]:

@@ -37,6 +37,7 @@ def isolate(batch: AdapterBatch) -> AdapterBatch:
             session=SourceRef.model_validate(_retarget(o.session.model_dump())),
             dataset=o.dataset,
             record_count=o.record_count,
+            issues=o.issues,
         )
         for o in batch.coverage
     ]

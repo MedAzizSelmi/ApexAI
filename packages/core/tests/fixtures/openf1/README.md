@@ -19,3 +19,11 @@ stationary time (pre-2024), safety-car and track-limits messages.
 
 Meeting/session keys and lap values are illustrative. Verify against the live API with:
 `uv run python -m apex_core.infrastructure.providers.openf1 2023 --round 9`.
+
+## Real excerpt
+
+`stints_9693_excerpt.json` is **real** OpenF1 data: the stints of cars #5, #30 and #87 at
+the wet 2025 Australian GP (session 9693), as returned by the live API on 2026-12-16. Its
+opening laps contain contradictory fragments (inverted and overlapping stint ranges), and
+it serves as a regression test for how the adapter handles them. OpenF1 data is licensed
+CC BY-NC-SA 4.0.

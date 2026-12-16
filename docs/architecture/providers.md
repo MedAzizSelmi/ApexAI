@@ -80,7 +80,8 @@ A full season costs about 13 requests: the schedule plus 3 result endpoints, eac
 4. **Pit-in laps.** Laps only carry an out-lap flag, so in-laps are derived from the pit-stop list.
 5. **Stationary pit time** is only published from the 2024 US GP, and may be missing during 2026. It's stored as `null`, never estimated.
 6. **Per-row validation.** Every row is validated individually. A malformed or impossible row (for example lap 0, or an inverted stint) is skipped with a precise warning, and the rest of the session still imports.
-7. **Coverage observations.** For each session and dataset, the adapter reports how many records it got, *including zero*, so "no lap data exists for this session" is stored as a fact.
+7. **Contradictory stints.** At the wet start of the 2025 Australian GP, the live feed produced stint fragments that are inverted (`lap_start 3, lap_end 1`) or overlap each other (two stints both covering lap 2). Inverted rows are rejected. Overlapping ones are kept as evidence but marked `quality_status = conflicting`, with one warning per car, so analyses use only `confirmed` stints. *Discovered on live data:* the first guess, "zero-lap stints after a retirement", was checked against the raw rows and turned out to be wrong.
+8. **Coverage observations.** For each session and dataset, the adapter reports how many records it got, *including zero*, and how many provider rows it had to reject or flag. Zero means `unavailable`, any issue means `partial`, otherwise `available`. Agents can therefore say "tyre data for the start of this race is unreliable" instead of trusting it.
 
 ### Try it
 

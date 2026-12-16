@@ -17,7 +17,7 @@ Provider API ──► Adapter ──► AdapterBatch ──► IngestionPipelin
 2. **Resolve identities.** A provider identifier is looked up in `external_ids`. If it's known, the pipeline updates that entity; if not, it creates the entity and the mapping. Natural keys (season year, meeting season+round, session meeting+type) prevent duplicates when an identifier is new but the entity already exists.
 3. **Upsert canonical rows** in dependency order: seasons → circuits → drivers → constructors → meetings → sessions → entries → results. Each row records `source_provider_id`, `source_record_id`, `license_class` and `quality_status`.
 4. **Bulk-upsert timing data** (laps, stints, pit stops, race control, weather) with one set-based `INSERT ... ON CONFLICT DO UPDATE ... WHERE IS DISTINCT FROM` per table. Created, updated and unchanged rows are counted from `RETURNING (xmax = 0)`.
-5. **Update coverage.** Sessions with results get a `results` coverage row. Adapters also report what they *asked for*, so "requested, but none exists" is stored as `unavailable`. One provider's "none" never erases another provider's "available".
+5. **Update coverage.** Sessions with results get a `results` coverage row. Adapters also report what they *asked for* and how many rows they had to reject or flag: "requested, but none exists" is stored as `unavailable`, and "exists, but some rows were unusable or contradictory" as `partial`. One provider's "none" never erases another provider's "available".
 6. **Report.** Per entity type, the pipeline counts what was *created*, *updated*, *unchanged* or *skipped*, along with every warning.
 
 ## Cross-provider identity
