@@ -1,6 +1,6 @@
 # Provider adapters
 
-_Implements ADR-0005. Last updated: 2026-12-14 (APEX-013)._
+_Implements ADR-0005. Last updated: 2026-12-14 (APEX-013, APEX-012)._
 
 ## Contract
 
@@ -58,3 +58,34 @@ This prints the record counts, the weekend structure, the podium and any warning
 ### Request budget
 
 A full season costs about 13 requests: the schedule plus 3 result endpoints, each paginated. Importing 1950–2026 is therefore roughly 1,000 requests, about **2 hours** at the sustained limit. The historical importer (APEX-020) will run as a resumable background job.
+
+
+## OpenF1 (APEX-012)
+
+| | |
+|---|---|
+| Base URL | `https://api.openf1.org/v1` |
+| Coverage | Historical data from 2023 (free tier) |
+| Limits | 3 req/s, 30 req/min (we use 2.5/s and 28/min) |
+| Pagination | None: one query returns every matching row. A 404 means "no results" |
+| License class | `cc_by_nc_sa_4_0` |
+| Datasets | Calendar (meetings, sessions), and per session: drivers/entries, laps, stints, pit stops, race control, weather |
+| Budget | 2 requests for the calendar + 6 per session. A race-only season is about 150 requests, roughly 5–6 minutes |
+
+### Specifics handled
+
+1. **Seconds → milliseconds.** Durations arrive as float seconds and are converted to integer ms.
+2. **No round numbers.** Rounds are computed from the date order of championship meetings, excluding cancelled and testing meetings. This matters for the cancelled 2023 Emilia Romagna GP: counting it would shift every later round by one.
+3. **Session-scoped drivers.** Drivers are identified by car number per session. Refs are scoped to the season (`season:2025`), and identity resolution links them to canonical drivers (see `ingestion.md`).
+4. **Pit-in laps.** Laps only carry an out-lap flag, so in-laps are derived from the pit-stop list.
+5. **Stationary pit time** is only published from the 2024 US GP, and may be missing during 2026. It's stored as `null`, never estimated.
+6. **Per-row validation.** Every row is validated individually. A malformed or impossible row (for example lap 0, or an inverted stint) is skipped with a precise warning, and the rest of the session still imports.
+7. **Coverage observations.** For each session and dataset, the adapter reports how many records it got, *including zero*, so "no lap data exists for this session" is stored as a fact.
+
+### Try it
+
+```bash
+uv run python -m apex_core.infrastructure.providers.openf1 2025 --round 1
+```
+
+The test fixtures for OpenF1 are **synthetic**: they're built in the documented format, not recorded. Compare this command's output with the expected counts the first time you run it.

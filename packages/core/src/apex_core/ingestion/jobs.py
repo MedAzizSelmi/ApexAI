@@ -7,17 +7,18 @@ the outcome. A crash therefore leaves a visible `failed` run, never a silent gap
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
-from apex_core.domain.f1.enums import RunStatus
+from apex_core.domain.f1.enums import RunStatus, SessionType
 from apex_core.infrastructure.database.models import IngestionRun
 from apex_core.infrastructure.database.session import SessionLocal
 from apex_core.infrastructure.providers.base import AdapterBatch
 from apex_core.infrastructure.providers.jolpica import JolpicaAdapter, JolpicaClient
+from apex_core.infrastructure.providers.openf1 import OpenF1Adapter, OpenF1Client
 from apex_core.ingestion.identity import IdentityResolver
 from apex_core.ingestion.pipeline import IngestionPipeline
 from apex_core.ingestion.report import IngestionReport
@@ -99,6 +100,37 @@ def ingest_jolpica(
         "jolpica",
         "jolpica.season",
         {"year": year, "round": round_},
+        fetch,
+        session_factory=session_factory,
+    )
+
+
+def ingest_openf1(
+    year: int,
+    round_: int | None = None,
+    *,
+    sessions: Iterable[SessionType] = (SessionType.RACE,),
+    session_factory: Callable[[], Session] = SessionLocal,
+    client_factory: Callable[[], OpenF1Client] = OpenF1Client.create,
+) -> JobResult:
+    """Fetch OpenF1 calendar + timing data and persist it.
+
+    Run Jolpica for the same season first: OpenF1 then links to Jolpica's meetings,
+    drivers and teams instead of creating its own (see ingestion.md).
+    """
+    session_types = list(sessions)
+
+    def fetch() -> AdapterBatch:
+        client = client_factory()
+        try:
+            return OpenF1Adapter(client).fetch_season(year, round_, sessions=session_types)
+        finally:
+            client.close()
+
+    return run_ingestion(
+        "openf1",
+        "openf1.season",
+        {"year": year, "round": round_, "sessions": [t.value for t in session_types]},
         fetch,
         session_factory=session_factory,
     )

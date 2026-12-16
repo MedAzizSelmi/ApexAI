@@ -5,7 +5,7 @@ from apex_core.domain.f1.enums import RunStatus
 from apex_core.infrastructure.providers.http import ProviderUnavailableError
 from apex_core.ingestion.report import IngestionReport
 from apex_worker import tasks
-from apex_worker.tasks import ingest_jolpica_season, ping
+from apex_worker.tasks import ingest_jolpica_season, ingest_openf1_season, ping
 
 
 def test_ping_executes_locally():
@@ -39,3 +39,16 @@ def test_provider_outage_triggers_a_retry(monkeypatch):
     with pytest.raises(ProviderUnavailableError):
         ingest_jolpica_season.apply(args=(2025,), throw=True).get()
     assert len(retried) == 1
+
+
+def test_openf1_task_passes_session_types(monkeypatch):
+    seen = {}
+
+    def fake_ingest(year, round_, *, sessions):
+        seen.update(year=year, round_=round_, sessions=sessions)
+        return SimpleNamespace(run_id=7, status=RunStatus.SUCCEEDED, report=IngestionReport())
+
+    monkeypatch.setattr(tasks, "ingest_openf1", fake_ingest)
+    result = ingest_openf1_season.apply(args=(2025, 1, ["race", "qualifying"])).get()
+    assert result["run_id"] == 7
+    assert [s.value for s in seen["sessions"]] == ["race", "qualifying"]

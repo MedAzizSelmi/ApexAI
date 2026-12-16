@@ -5,8 +5,22 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from apex_core.domain.f1.schemas import ProvenancedRecord
+from apex_core.domain.f1.enums import Dataset
+from apex_core.domain.f1.schemas import ProvenancedRecord, SourceRef
 from apex_core.infrastructure.providers.http import RawResponse
+
+
+@dataclass(frozen=True)
+class CoverageObservation:
+    """The adapter asked for `dataset` of `session` and got `record_count` records.
+
+    Zero is meaningful: the data was requested and does not exist (data-model.md, D7).
+    """
+
+    provider: str
+    session: SourceRef
+    dataset: Dataset
+    record_count: int
 
 
 @dataclass
@@ -21,11 +35,13 @@ class AdapterBatch:
     responses: list[RawResponse] = field(default_factory=list)
     records: list[ProvenancedRecord] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    coverage: list[CoverageObservation] = field(default_factory=list)
 
     def extend(self, other: AdapterBatch) -> None:
         self.responses.extend(other.responses)
         self.records.extend(other.records)
         self.warnings.extend(other.warnings)
+        self.coverage.extend(other.coverage)
 
     def of_type[T: ProvenancedRecord](self, record_type: type[T]) -> list[T]:
         return [r for r in self.records if type(r) is record_type]

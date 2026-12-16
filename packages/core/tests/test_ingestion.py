@@ -7,10 +7,9 @@ already in the database, and every test is rolled back afterwards.
 
 from collections.abc import Iterator
 from decimal import Decimal
-from typing import Any
 
 import pytest
-from apex_core.domain.f1.enums import CoverageStatus, Dataset, LicenseClass, RunStatus
+from apex_core.domain.f1.enums import CoverageStatus, Dataset, RunStatus
 from apex_core.domain.f1.schemas import SessionResultRecord
 from apex_core.infrastructure.database.models import (
     ExternalId,
@@ -23,69 +22,17 @@ from apex_core.infrastructure.database.models import (
     SessionResult,
     SourceRecord,
 )
-from apex_core.infrastructure.database.session import engine
 from apex_core.infrastructure.providers.base import AdapterBatch
 from apex_core.ingestion import IngestionPipeline
 from apex_core.ingestion.jobs import run_ingestion
 from apex_core.ingestion.report import Outcome
+from conftest import new_session
+from ingestion_helpers import isolate
 from jolpica_helpers import fake_jolpica_batch
 from sqlalchemy import Connection, func, select
-from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 TEST_PROVIDER = "apex_test"
-
-
-def _retarget(value: Any) -> Any:
-    """Recursively move a dumped record to the test provider and year 2099."""
-    if isinstance(value, dict):
-        out = {k: _retarget(v) for k, v in value.items()}
-        if out.get("provider") == "jolpica":
-            out["provider"] = TEST_PROVIDER
-        if isinstance(out.get("external_id"), str) and out["external_id"].startswith("2023"):
-            out["external_id"] = "2099" + out["external_id"][4:]
-        for key in ("season", "year"):
-            if out.get(key) == 2023:
-                out[key] = 2099
-        return out
-    if isinstance(value, list):
-        return [_retarget(v) for v in value]
-    return value
-
-
-def isolate(batch: AdapterBatch) -> AdapterBatch:
-    records = [type(r).model_validate(_retarget(r.model_dump())) for r in batch.records]
-    return AdapterBatch(
-        provider=TEST_PROVIDER,
-        responses=batch.responses,
-        records=records,
-        warnings=list(batch.warnings),
-    )
-
-
-@pytest.fixture
-def connection() -> Iterator[Connection]:
-    try:
-        conn = engine.connect()
-    except OperationalError:
-        pytest.skip("PostgreSQL is not reachable")
-    transaction = conn.begin()
-    conn.execute(
-        Provider.__table__.insert().values(
-            slug=TEST_PROVIDER,
-            name="Apex test provider",
-            license_class=LicenseClass.INTERNAL_DERIVED.value,
-        )
-    )
-    try:
-        yield conn
-    finally:
-        transaction.rollback()
-        conn.close()
-
-
-def new_session(conn: Connection) -> Session:
-    return Session(bind=conn, join_transaction_mode="create_savepoint")
 
 
 @pytest.fixture

@@ -161,7 +161,14 @@ class ProviderHttpClient:
             follow_redirects=True,
         )
 
-    def get_json(self, endpoint: str, params: Mapping[str, Any] | None = None) -> RawResponse:
+    def get_json(
+        self,
+        endpoint: str,
+        params: Mapping[str, Any] | None = None,
+        *,
+        not_found_payload: Any = None,
+    ) -> RawResponse:
+        """GET JSON. If `not_found_payload` is given, a 404 means "no results" and returns it."""
         params = dict(params or {})
         last_problem = "no attempt made"
 
@@ -180,6 +187,15 @@ class ProviderHttpClient:
                         params=params,
                         url=str(response.url),
                         payload=response.json(),
+                        fetched_at=datetime.now(UTC),
+                    )
+                if response.status_code == 404 and not_found_payload is not None:
+                    return RawResponse(
+                        provider=self.provider,
+                        endpoint=endpoint,
+                        params=params,
+                        url=str(response.url),
+                        payload=not_found_payload,
                         fetched_at=datetime.now(UTC),
                     )
                 if response.status_code not in RETRYABLE_STATUS:
