@@ -9,11 +9,15 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, model_validator
+
+# Ways Jolpica/Ergast data says "no value": empty, the MySQL null marker, and (seen in
+# live 1961-63 results, for cars without a recorded number) the literal text "None".
+_NULL_MARKERS = {"", "\\n", "none", "null"}
 
 
 def _blank_to_none(value: Any) -> Any:
-    return None if isinstance(value, str) and value.strip() in {"", "\\N"} else value
+    return None if isinstance(value, str) and value.strip().lower() in _NULL_MARKERS else value
 
 
 Opt = Annotated[Any, BeforeValidator(_blank_to_none)]
@@ -118,13 +122,68 @@ class JRaceTable(_Raw):
     races: list[JRace] = Field(default_factory=list, alias="Races")
 
 
+_ROW_MODELS: dict[str, type[BaseModel]] = {
+    "Results": JResult,
+    "QualifyingResults": JQualifyingResult,
+    "SprintResults": JResult,
+}
+
+
+def _first_error(exc: ValidationError) -> str:
+    first = exc.errors()[0]
+    where = ".".join(str(p) for p in first["loc"])
+    return f"{where}: {first['msg']} (got {first.get('input')!r})"
+
+
 class JMRData(_Raw):
-    """The envelope around every Ergast-compatible response. Pagination is by *row*."""
+    """The envelope around every Ergast-compatible response. Pagination is by *row*.
+
+    Races and result rows are validated one by one: a malformed row is dropped with a
+    warning instead of failing the whole page (and with it, the whole season).
+    """
 
     limit: int
     offset: int
     total: int
     race_table: JRaceTable | None = Field(default=None, alias="RaceTable")
+    warnings: list[str] = Field(default_factory=list, exclude=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _validate_rows_individually(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or not isinstance(data.get("RaceTable"), dict):
+            return data
+        warnings: list[str] = []
+        races: list[JRace] = []
+        for index, race in enumerate(data["RaceTable"].get("Races") or []):
+            if not isinstance(race, dict):
+                warnings.append(f"jolpica race #{index} rejected (not an object)")
+                continue
+            where = f"{race.get('season')} round {race.get('round')}"
+            shell = {k: v for k, v in race.items() if k not in _ROW_MODELS}
+            for key, model in _ROW_MODELS.items():
+                if key not in race:
+                    continue
+                kept = []
+                for row_index, row in enumerate(race.get(key) or []):
+                    try:
+                        kept.append(model.model_validate(row))
+                    except ValidationError as exc:
+                        driver = (
+                            (row.get("Driver") or {}).get("driverId")
+                            if isinstance(row, dict)
+                            else None
+                        )
+                        warnings.append(
+                            f"{where} {key} row {row_index} ({driver or 'unknown driver'}) "
+                            f"rejected ({_first_error(exc)})"
+                        )
+                shell[key] = kept
+            try:
+                races.append(JRace.model_validate(shell))
+            except ValidationError as exc:
+                warnings.append(f"{where}: race rejected ({_first_error(exc)})")
+        return {**data, "RaceTable": {**data["RaceTable"], "Races": races}, "warnings": warnings}
 
     @property
     def races(self) -> list[JRace]:
