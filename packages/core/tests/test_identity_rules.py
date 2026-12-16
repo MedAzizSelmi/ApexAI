@@ -4,6 +4,7 @@ from apex_core.ingestion.identity_rules import (
     Decision,
     DriverCandidate,
     dates_agree,
+    match_constructor,
     match_driver_by_name,
     match_driver_by_number,
 )
@@ -63,3 +64,9 @@ def test_meeting_dates_must_agree_within_tolerance():
     assert dates_agree(None, date(2023, 7, 2), None, date(2023, 7, 4))
     assert not dates_agree(None, date(2023, 7, 2), None, date(2023, 7, 9))
     assert dates_agree(None, None, None, date(2023, 7, 9))
+
+
+def test_constructor_votes_per_driver_meeting_pair():
+    assert match_constructor([7, 7, 7]).entity_id == 7  # one team across all pairs
+    assert match_constructor([7, 9]).decision is Decision.HOLD  # genuinely contradictory
+    assert match_constructor([]).decision is Decision.NEW

@@ -17,7 +17,7 @@ Provider API ──► Adapter ──► AdapterBatch ──► IngestionPipelin
 2. **Resolve identities.** A provider identifier is looked up in `external_ids`. If it's known, the pipeline updates that entity; if not, it creates the entity and the mapping. Natural keys (season year, meeting season+round, session meeting+type) prevent duplicates when an identifier is new but the entity already exists.
 3. **Upsert canonical rows** in dependency order: seasons → circuits → drivers → constructors → meetings → sessions → entries → results. Each row records `source_provider_id`, `source_record_id`, `license_class` and `quality_status`.
 4. **Bulk-upsert timing data** (laps, stints, pit stops, race control, weather) with one set-based `INSERT ... ON CONFLICT DO UPDATE ... WHERE IS DISTINCT FROM` per table. Created, updated and unchanged rows are counted from `RETURNING (xmax = 0)`.
-5. **Update coverage.** Sessions with results get a `results` coverage row. Adapters also report what they *asked for* and how many rows they had to reject or flag: "requested, but none exists" is stored as `unavailable`, and "exists, but some rows were unusable or contradictory" as `partial`. One provider's "none" never erases another provider's "available".
+5. **Update coverage.** Sessions with results get a `results` coverage row. Adapters also report what they *asked for* and how many rows they had to reject or flag: "requested, but none exists" is stored as `unavailable`, "exists, but some rows were unusable or contradictory" as `partial`, and "doesn't exist for this kind of session" (for example pit stops in qualifying) as `not_applicable`. One provider's "none" never erases another provider's "available".
 6. **Report.** Per entity type, the pipeline counts what was *created*, *updated*, *unchanged* or *skipped*, along with every warning.
 
 ## Cross-provider identity
@@ -30,7 +30,9 @@ The rules live in `ingestion/identity_rules.py` (pure functions, unit-tested) an
 | Circuit | Linked through the matched meeting | — |
 | Session | Matched meeting + session type | — |
 | Driver | Same car number in the same season, confirmed by the 3-letter code or family name (accent-insensitive) | Number belongs to someone else → **held**. No one used the number → name match among drivers this provider hasn't identified yet, else **new** (for example an FP1-only rookie) |
-| Constructor | The team the matched drivers raced for at the same meeting, then in the same season, then the same name | Drivers map to several teams → **held**, else **new** |
+| Constructor | For each (driver, meeting) pair the provider lists under this team: which team did *that driver* race for at *that meeting*? Then the season (only if unambiguous), then the same name | Pairs map to several teams → **held**, else **new** |
+
+*Constructor rule, revised on live data:* the first version combined *all* of a team's drivers with *all* its meetings. In 2026, sister teams swapping drivers mid-season ("Red Bull Racing" / "Racing Bulls") made that combination point to two teams, so both were held. Asking per (driver, meeting) pair gives one answer per pair, swaps included. A regression test reproduces the swap and fails with the old rule.
 
 *Held* means: not linked, not created, reported as a warning, and every record depending on it is skipped. The rules never guess.
 

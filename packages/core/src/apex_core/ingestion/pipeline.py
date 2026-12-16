@@ -20,7 +20,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import and_, func, literal_column, or_, select
+from sqlalchemy import and_, func, literal_column, or_, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -68,6 +68,7 @@ from apex_core.ingestion.identity_rules import (
     DriverCandidate,
     Match,
     dates_agree,
+    match_constructor,
     match_driver_by_name,
     match_driver_by_number,
     same_name,
@@ -615,53 +616,72 @@ class IngestionPipeline:
     ) -> None:
         if self.ids.resolve(EntityType.CONSTRUCTOR, rec.source) is not None:
             return
+        label = f"{rec.provenance.provider} team {rec.name!r}"
         team_entries = [e for e in entries if e.constructor == rec.source]
-        driver_ids = {self.ids.resolve(EntityType.DRIVER, e.driver) for e in team_entries} - {None}
-        session_ids = {self.ids.resolve(EntityType.SESSION, e.session) for e in team_entries} - {
-            None
-        }
 
-        def constructors_of(*conditions) -> set[int]:
-            if not driver_ids:
-                return set()
-            return set(
+        # (driver, session) pairs this provider lists under this team, resolved.
+        pairs: set[tuple[int, int]] = set()
+        for entry in team_entries:
+            driver_id = self.ids.resolve(EntityType.DRIVER, entry.driver)
+            session_id = self.ids.resolve(EntityType.SESSION, entry.session)
+            if driver_id is not None and session_id is not None:
+                pairs.add((driver_id, session_id))
+
+        # 1) Per (driver, meeting): which team did *this* driver race for at *this* weekend?
+        if pairs:
+            meeting_of = dict(
+                self.db.execute(
+                    select(F1Session.id, F1Session.meeting_id).where(
+                        F1Session.id.in_({s for _, s in pairs})
+                    )
+                ).all()
+            )
+            driver_meetings = {(d, meeting_of[s]) for d, s in pairs if s in meeting_of}
+            votes = [
+                constructor_id
+                for meeting_id, driver_id, constructor_id in self.db.execute(
+                    select(
+                        F1Session.meeting_id, SessionEntry.driver_id, SessionEntry.constructor_id
+                    )
+                    .join(F1Session, SessionEntry.session_id == F1Session.id)
+                    .where(
+                        tuple_(SessionEntry.driver_id, F1Session.meeting_id).in_(driver_meetings),
+                        SessionEntry.source_provider_id != provider_id,
+                    )
+                    .distinct()
+                )
+            ]
+            match = match_constructor(votes)
+            if match.decision is Decision.LINK:
+                self._linked(EntityType.CONSTRUCTOR, rec.source, match.entity_id, report)
+                return
+            if match.decision is Decision.HOLD:
+                self._hold(EntityType.CONSTRUCTOR, rec.source, f"{label}: {match.reason}", report)
+                return
+
+        # 2) No meeting-level evidence (e.g. a practice-only weekend): the season, but only
+        #    if it's unambiguous. Swapped drivers make it ambiguous: then fall through.
+        year = self._season_scope(rec.source)
+        driver_ids = {d for d, _ in pairs}
+        if year is not None and driver_ids:
+            season_teams = set(
                 self.db.scalars(
                     select(SessionEntry.constructor_id)
                     .join(F1Session, SessionEntry.session_id == F1Session.id)
                     .join(Meeting, F1Session.meeting_id == Meeting.id)
                     .join(Season, Meeting.season_id == Season.id)
                     .where(
+                        Season.year == year,
                         SessionEntry.driver_id.in_(driver_ids),
                         SessionEntry.source_provider_id != provider_id,
-                        *conditions,
                     )
                     .distinct()
                 )
             )
+            if len(season_teams) == 1:
+                self._linked(EntityType.CONSTRUCTOR, rec.source, season_teams.pop(), report)
+                return
 
-        label = f"{rec.provenance.provider} team {rec.name!r}"
-        # 1) Same weekend: who did these drivers race for at this meeting?
-        meeting_ids = (
-            set(self.db.scalars(select(F1Session.meeting_id).where(F1Session.id.in_(session_ids))))
-            if session_ids
-            else set()
-        )
-        found = constructors_of(F1Session.meeting_id.in_(meeting_ids)) if meeting_ids else set()
-        # 2) Same season.
-        year = self._season_scope(rec.source)
-        if not found and year is not None:
-            found = constructors_of(Season.year == year)
-        if len(found) == 1:
-            self._linked(EntityType.CONSTRUCTOR, rec.source, next(iter(found)), report)
-            return
-        if len(found) > 1:
-            self._hold(
-                EntityType.CONSTRUCTOR,
-                rec.source,
-                f"{label}: drivers map to {len(found)} teams",
-                report,
-            )
-            return
         # 3) Same name, as a last resort.
         named = [
             c_id
@@ -873,7 +893,9 @@ class IngestionPipeline:
                 continue
             stored = self._stored_count(obs.dataset, session_id)
             count = obs.record_count if stored is None else stored
-            if count == 0:
+            if count == 0 and not obs.applicable:
+                status = CoverageStatus.NOT_APPLICABLE
+            elif count == 0:
                 status = CoverageStatus.UNAVAILABLE
             elif obs.issues > 0:
                 status = CoverageStatus.PARTIAL  # some provider rows were unusable or conflicting

@@ -93,3 +93,21 @@ def dates_agree(
     if a is None or b is None:
         return True
     return abs((a - b).days) <= tolerance_days
+
+
+def match_constructor(pair_votes: list[int]) -> Match:
+    """Teams found for each (driver, meeting) pair of one provider team.
+
+    Asking per pair is what makes mid-season driver swaps safe: a driver who raced for
+    Red Bull at one meeting and Racing Bulls at another only votes for the team he
+    drove for *at the meetings where the provider lists him under this team*.
+    """
+    teams = set(pair_votes)
+    if len(teams) == 1:
+        return Match(Decision.LINK, next(iter(teams)), "same team for every driver-meeting pair")
+    if len(teams) > 1:
+        return Match(
+            Decision.HOLD,
+            reason=f"its driver-meeting pairs map to {len(teams)} different teams",
+        )
+    return Match(Decision.NEW, reason="no driver-meeting pair found")

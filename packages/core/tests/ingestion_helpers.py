@@ -38,6 +38,7 @@ def isolate(batch: AdapterBatch) -> AdapterBatch:
             dataset=o.dataset,
             record_count=o.record_count,
             issues=o.issues,
+            applicable=o.applicable,
         )
         for o in batch.coverage
     ]

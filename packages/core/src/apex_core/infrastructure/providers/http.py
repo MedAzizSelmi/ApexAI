@@ -74,7 +74,9 @@ class RateLimiter:
                     self._sent.popleft()
                 if len(self._sent) >= self._per_window:
                     delay = self._window - (now - self._sent[0])
-                    logger.info("Sustained rate limit reached; waiting %.1fs", delay)
+                    # Short waits are normal pacing; only long ones are worth showing.
+                    log = logger.info if delay >= 5 else logger.debug
+                    log("Rate limit reached; waiting %.0fs", delay)
                     self._sleep(delay)
                     waited += delay
                     now = self._clock()

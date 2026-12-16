@@ -30,8 +30,9 @@ def raw(endpoint: str, payload, **params) -> RawResponse:
 class FakeOpenF1:
     """Serves the fixtures; any other session simply has no data (`[]`)."""
 
-    def __init__(self, overrides: dict | None = None) -> None:
+    def __init__(self, overrides: dict | None = None, extra: dict | None = None) -> None:
         self.overrides = overrides or {}
+        self.extra = extra or {}  # {session_key: {endpoint: payload}} for more sessions
         self.requests: list[tuple[str, dict]] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -42,6 +43,9 @@ class FakeOpenF1:
             return httpx.Response(200, json=self.overrides[endpoint])
         if endpoint in ("meetings", "sessions") and params.get("year") == "2023":
             return httpx.Response(200, json=load(f"{endpoint}_2023.json"))
+        for session_key, payloads in self.extra.items():
+            if params.get("session_key") == str(session_key) and endpoint in payloads:
+                return httpx.Response(200, json=payloads[endpoint])
         if params.get("session_key") == str(AUSTRIA_RACE):
             return httpx.Response(200, json=load(f"{endpoint}_{AUSTRIA_RACE}.json"))
         return httpx.Response(200, json=[])
