@@ -23,6 +23,10 @@ LIMIT_PATTERNS = [
     r"\b(?:outside|beyond) (?:the|my) ",
     r"\bnot (?:possible|something i can)",
     r"\bno (?:way|tool)\b",
+    # "There was no driver named Senna", "There was no Atlantis Grand Prix" (live answers)
+    r"\bthere (?:was|were|is|are|has been|have been) no\b",
+    r"\bno (?:driver|race|grand prix|meeting|event|such|record|entry)\b",
+    r"\b(?:didn't|did not|never) (?:take part|race|compete|enter|start)",
 ]
 _LIMIT = re.compile("|".join(LIMIT_PATTERNS), re.IGNORECASE)
 

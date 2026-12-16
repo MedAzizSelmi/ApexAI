@@ -19,6 +19,7 @@ from typing import Any
 from apex_core.evaluation.cases import EvalCase
 from apex_core.evaluation.checks import run_checks
 from apex_core.evaluation.judge import judge_answer
+from apex_core.intelligence.grounding import evidence_values, verify
 from apex_core.intelligence.llm import LLMClient, LLMNotConfiguredError, LLMUnavailableError
 
 Ask = Callable[[str], Any]  # question -> AgentResult
@@ -36,6 +37,18 @@ def _record(case: EvalCase) -> dict[str, Any]:
         "category": case.category.value,
         "tags": case.tags,
         "question": case.question,
+    }
+
+
+def reverify(record: dict[str, Any]) -> dict[str, Any]:
+    """Re-run the CURRENT grounding verifier on a saved answer, from the tool data saved
+    with it. Keeps the verdict given at run time as grounding_at_run."""
+    evidence = [
+        pair for obs in record.get("observations", []) for pair in evidence_values(obs["data"])
+    ]
+    return record | {
+        "grounding": verify(record.get("answer") or "", evidence).as_dict(),
+        "grounding_at_run": record.get("grounding_at_run", record.get("grounding")),
     }
 
 

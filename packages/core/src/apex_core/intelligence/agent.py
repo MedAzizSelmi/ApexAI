@@ -21,7 +21,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
 
-from apex_core.intelligence.grounding import evidence_values, verify
+from apex_core.intelligence.grounding import Evidence, evidence_values, verify
 from apex_core.intelligence.llm import LLMClient
 from apex_core.intelligence.tools import TOOLS, TOOLS_BY_NAME
 
@@ -33,7 +33,8 @@ SYSTEM_PROMPT = """You are Apex AI, a Formula 1 data analyst. Today is {today}.
 Rules:
 - Use the tools for every factual statement about results, times, gaps, tyres or pace.
   Never state a figure that is not in a tool result (differences between two tool
-  figures are fine). Never estimate or recall numbers from memory.
+  figures are fine; write them with 3 decimals, e.g. 0.436 s). Never estimate or
+  recall numbers from memory, including weather, points or anything no tool returned.
 - Start with find_session. If a year isn't given, use the most recent season and say so.
 - If data is missing or partial, say so plainly; use get_data_coverage to explain why.
 - Mention the tools' caveats when they matter (e.g. pace trends are not fuel-corrected).
@@ -47,7 +48,7 @@ class AgentState(TypedDict):
     revisions: int
     trace: list[dict[str, Any]]
     observations: list[dict[str, Any]]
-    evidence: list[float]
+    evidence: Evidence
     sources: list[str]
     usage: dict[str, int]
     models: list[str]

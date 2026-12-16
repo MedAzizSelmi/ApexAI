@@ -99,7 +99,36 @@ def test_tool_errors_are_returned_to_the_model(sessions):
 
 
 def test_grounding_accepts_rounding_and_differences():
-    evidence = evidence_values({"a": 80.965, "b": [81.401], "label": "x", "flag": True})
-    assert verify("80.97 vs 81.40: 0.44 s apart, best 1:20.965", evidence).grounded
+    evidence = evidence_values(
+        {"drivers": [{"mean_s": 80.965}, {"mean_s": 81.401}], "label": "x", "flag": True}
+    )
+    assert verify("80.97 vs 81.40: 0.436 s apart, best 1:20.965", evidence).grounded
     assert verify("79.999", evidence).unsupported == ["79.999"]
     assert [f.text for f in figures_in("P3 in 2023, lap 45")] == []  # integers aren't checked
+
+
+def test_grounding_rejects_figures_assembled_from_unrelated_numbers():
+    """Live: a weather answer (no weather tool exists) quoted '18.5' and '21.0' degrees and
+    passed: differences of any two evidence numbers (positions, points, laps, gaps) cover
+    almost every short figure. Both are accepted by the old rule with this evidence."""
+    gaps = [0.895, 8.481, 12.773, 15.0, 15.588, 16.395, 18.389, 19.442, 20.026, 20.701]
+    gaps += [21.218, 22.113, 22.851, 32.597, 37.416]
+    points = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1, 0, 0, 0, 0, 0]
+    evidence = evidence_values(
+        {
+            "session_id": 807,
+            "results": [
+                {"position": i + 1, "grid": (i * 7) % 20 + 1, "laps": 57}
+                | {"points": points[i], "gap_s": gap}
+                for i, gap in enumerate(gaps)
+            ],
+        }
+    )
+    assert verify("Track temperature 18.5 °C to 21.0 °C", evidence).unsupported == [
+        "18.5",
+        "21.0",
+    ]
+    # a real difference within one field, written as computed, still passes
+    assert verify("P2 to P3 was 4.292 s", evidence).grounded  # 12.773 - 8.481
+    # the same difference at 1 decimal can't be told apart from chance
+    assert verify("P2 to P3 was 4.3 s", evidence).unsupported == ["4.3"]

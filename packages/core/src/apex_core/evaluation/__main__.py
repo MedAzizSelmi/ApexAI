@@ -23,6 +23,7 @@ from apex_core.evaluation.runner import (
     config_fingerprint,
     format_summary,
     load_run,
+    reverify,
     run_suite,
     save_run,
     score_case,
@@ -106,12 +107,14 @@ def cmd_run(args: argparse.Namespace) -> None:
 
 
 def cmd_rescore(args: argparse.Namespace) -> None:
-    """Re-apply the current checks to saved answers: free, no model calls."""
+    """Re-apply the current checks and verifier to saved answers: free, no model calls."""
     path = Path(args.run)
     run = load_run(path)
     cases = {c.id: c for c in load_dataset(_dataset_path(run["dataset"])).case}
     records = [
-        score_case(cases[r["id"]], r) if r["status"] != "error" and r["id"] in cases else r
+        score_case(cases[r["id"]], reverify(r))
+        if r["status"] != "error" and r["id"] in cases
+        else r
         for r in run["cases"]
     ]
     run = build_run(run["dataset"], run["config"], records, run.get("complete", True))

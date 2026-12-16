@@ -108,6 +108,31 @@ Each entry is written so it can become a devlog post or an interview story.
   old logic. Lesson: a tool's error messages are part of its interface for the model; an
   ambiguity it can't resolve by following the instructions becomes a loop.
 
+## Baseline: 47/53, and the verifier was weaker than it looked
+
+- Full run: **47/53 (89%)**, one model throughout, "100% grounded". Failures: Sakhir
+  (fixed), the Australia pace issues (known), two capability gaps (standings, pit stops),
+  and two `admits_limit` failures.
+- **Reading the failures, not just counting them.** The two `admits_limit` "failures" were
+  correct answers ("There was no driver named Senna...") that my phrase list didn't
+  recognise: a bug in the eval, fixed with those exact answers as test cases.
+- **A pass that should have been a fail.** The weather gap case *passed*: the answer gave
+  track temperatures, air temperatures and humidity, yet no tool returns weather. The
+  verifier accepted "18.5" and "21.0" because it allowed differences between *any* two
+  evidence numbers, including positions, points, laps and ids (21.0 = 25 points - 4
+  points), and because it truncated evidence to the 400 smallest values. Even differences
+  within one field were too permissive at 1 decimal: 15 race gaps give 105 differences
+  between 0 and 37 s, so a random 1-decimal figure matches about a third of the time.
+- **Fix:** evidence is (field, float) pairs; differences only between values of the same
+  field and only for figures written with at least 2 decimals; integers never support
+  decimal figures; no truncation. The prompt asks for differences with 3 decimals and
+  forbids figures no tool returned. The regression test uses evidence on which the old rule
+  accepts both figures. `rescore` now re-runs the current verifier on saved tool data, so
+  the baseline is re-judged honestly without model calls.
+- **Lesson:** "100% grounded" was a metric I trusted because I built it. A check that
+  accepts too much looks exactly like a system that works. Test the tester: every check
+  needs a case it must reject, built from realistic data, not toy numbers.
+
 ## Next
 
 Baseline run → fix drying-track explanation, stint numbering, answer length → measure.

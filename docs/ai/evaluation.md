@@ -42,7 +42,8 @@ Deterministic, defined per case (`Expect` in `cases.py`):
   `session_label` (find_session resolved the right session)
 - **content**: `includes`, `includes_any`, `excludes`, `matches` / `not_matches` (regex),
   `figures` (numbers stated in prose, with tolerance), `admits_limit`, `max_words`
-- **analysis quality**: `grounded` (on by default: no figure the verifier couldn't trace)
+- **analysis quality**: `grounded` (on by default: no figure the verifier couldn't trace;
+  `rescore` re-runs the current verifier on the tool data saved with each answer)
   and `qualifies_unrepresentative` (figures from stints with too few clean laps must be
   flagged as such). This last one reads the tool data the agent actually received
   (`AgentResult.observations`), not just the answer text.
@@ -64,7 +65,7 @@ uv run python -m apex_core.evaluation run --tag smoke           # quick check
 uv run python -m apex_core.evaluation run                       # all 53 cases
 uv run python -m apex_core.evaluation run --case aus-2025-pace-nor-ver
 uv run python -m apex_core.evaluation compare evals/runs/<old>.json evals/runs/<new>.json
-uv run python -m apex_core.evaluation rescore evals/runs/<file>.json   # new checks, no model calls
+uv run python -m apex_core.evaluation rescore evals/runs/<file>.json   # current checks + verifier, no model calls
 ```
 
 - **Rate limits and quotas.** Cases run one at a time with a 4 s pause (`--pause`). If the

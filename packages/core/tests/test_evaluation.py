@@ -11,6 +11,7 @@ from apex_core.evaluation.runner import (
     build_run,
     compare_runs,
     format_summary,
+    reverify,
     run_suite,
     score_case,
 )
@@ -112,6 +113,9 @@ def test_no_tools_for_off_topic():
         "I can't predict future races.",
         "I couldn't find an Atlantis Grand Prix.",
         "Lap timing only goes back to 2023.",
+        # live answers the first baseline wrongly failed:
+        "There was no driver named Senna in the 2025 Australian Grand Prix.",
+        'There was no "Atlantis Grand Prix" on the 2019 Formula 1 calendar.',
     ],
 )
 def test_admitting_a_limit_is_recognised(text):
@@ -229,6 +233,19 @@ def test_rescoring_applies_new_checks_to_saved_answers():
     record = {"id": "c0", "category": "results", "answer": "Norris won.", "trace": []}
     assert score_case(case(includes=["Norris"]), record)["status"] == "passed"
     assert score_case(case(includes=["Piastri"]), record)["status"] == "failed"
+
+
+def test_rescoring_reruns_the_current_verifier_on_saved_tool_data():
+    record = {
+        "id": "c0",
+        "answer": "Track temperature 18.5 C; P2 to P3 was 4.292 s.",
+        "observations": [{"tool": "get_session_results", "data": {"gap_s": [8.481, 12.773]}}],
+        "grounding": {"checked": 2, "unsupported": [], "grounded": True},  # old verdict
+    }
+    again = reverify(record)
+    assert again["grounding"]["unsupported"] == ["18.5"]
+    assert again["grounding_at_run"]["grounded"] is True
+    assert reverify(again)["grounding_at_run"]["grounded"] is True  # not overwritten
 
 
 def test_compare_lists_fixed_and_regressed_cases():
