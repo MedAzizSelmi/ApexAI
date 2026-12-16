@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import statistics
+from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
 from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from apex_core.domain.f1.enums import CoverageStatus, Dataset, QualityStatus, SessionType
+from apex_core.domain.f1.enums import (
+    Compound,
+    CoverageStatus,
+    Dataset,
+    QualityStatus,
+    SessionType,
+)
 from apex_core.infrastructure.database.models import (
     Circuit,
     Constructor,
@@ -17,12 +25,14 @@ from apex_core.infrastructure.database.models import (
     F1Session,
     Lap,
     Meeting,
+    PitStop,
     Provider,
     Season,
     SessionDataCoverage,
     SessionEntry,
     SessionResult,
     Stint,
+    WeatherSample,
 )
 from apex_core.ingestion.slugs import slugify
 from apex_core.intelligence.tools.base import Tool, ToolError, ToolInput, ToolResult, seconds
@@ -39,6 +49,65 @@ PACE_METHOD = (
     "which makes them faster, so the trend understates pure tyre degradation. A stint marked "
     "representative=false has too few clean laps for its averages or trend to be reliable."
 )
+
+
+CONDITIONS_CAVEAT = (
+    "Some stints ran in changing conditions (see each stint's 'conditions'). There, lap-time "
+    "trends mostly show the track, not tyre wear: falling lap times on intermediates or wets "
+    "usually mean the track is drying; rising times on slicks usually mean rain. Don't read "
+    "those trends as tyre degradation."
+)
+_WET_TYRES = {Compound.INTERMEDIATE, Compound.WET}
+
+
+@dataclass
+class StintSpan:
+    compound: Compound
+    lap_start: int
+    lap_end: int
+    tyre_age_at_start: int | None
+    fragments: int = 1
+
+
+def merge_stint_fragments(
+    stints: list[StintSpan], pit_laps: set[int], has_pit_data: bool
+) -> list[StintSpan]:
+    """Join provider fragments of one real stint.
+
+    Live Australia 2025: OpenF1 split the opening laps behind the safety car into one-lap
+    "stints" 1, 2 and 3 on the same intermediates, so a 3-stint race showed 6 stints.
+    Adjacent spans on the same compound are one stint unless a pit stop separates them
+    (a stop on the in-lap, i.e. the last lap of the earlier span). Without pit data, a
+    span starting on fresh tyres (age 0) is treated as a real change.
+    """
+    merged: list[StintSpan] = []
+    for span in sorted(stints, key=lambda s: s.lap_start):
+        prev = merged[-1] if merged else None
+        if (
+            prev is not None
+            and span.compound == prev.compound
+            and span.lap_start == prev.lap_end + 1
+            and not any(prev.lap_end <= lap < span.lap_start for lap in pit_laps)
+            and (has_pit_data or span.tyre_age_at_start != 0)
+        ):
+            prev.lap_end = span.lap_end
+            prev.fragments += 1
+        else:
+            merged.append(StintSpan(**vars(span)))
+    return merged
+
+
+def stint_conditions(compound: Compound, rain: list[bool]) -> str | None:
+    """Track conditions during a stint, from the tyre and the weather samples' rain flags.
+
+    'drying' = wet-weather tyres with no rain falling. None when there are no samples.
+    """
+    if not rain:
+        return None
+    share = sum(rain) / len(rain)
+    if compound in _WET_TYRES:
+        return "drying" if share == 0 else "wet" if share == 1 else "changing"
+    return "dry" if share == 0 else "changing"
 
 
 def clean_laps_of(usable: list[Lap]) -> list[Lap]:
@@ -111,6 +180,10 @@ class FindSessionInput(ToolInput):
 _FILLER = {"grand", "prix", "gp", "the", "of"}
 
 
+def _venue(circuit: Circuit) -> list[str]:
+    return [circuit.name, circuit.locality or "", circuit.country or ""]
+
+
 def find_session(db: Session, params: FindSessionInput) -> ToolResult:
     meetings = db.execute(
         select(Meeting, Circuit)
@@ -129,18 +202,20 @@ def find_session(db: Session, params: FindSessionInput) -> ToolResult:
     if not query:
         raise ToolError("Give a Grand Prix name, country, city or circuit.")
 
-    def matches(meeting: Meeting, circuit: Circuit) -> bool:
-        if query.isdigit():
-            return meeting.round == int(query)
-        # Every query word must *start* a word of the name ("austria" -> "Austrian"),
+    def hit(text: str) -> bool:
+        # Every query word must *start* a word of the text ("austria" -> "Austrian"),
         # so "USA" doesn't match "Lusail" the way a substring search would.
-        haystacks = [meeting.name, circuit.name, circuit.locality or "", circuit.country or ""]
-        return any(
-            all(any(w.startswith(q) for w in slugify(text).split("-")) for q in words)
-            for text in haystacks
-        )
+        return all(any(w.startswith(q) for w in slugify(text).split("-")) for q in words)
 
-    found = [(m, c) for m, c in meetings if matches(m, c)]
+    if query.isdigit():
+        found = [(m, c) for m, c in meetings if m.round == int(query)]
+    else:
+        # The meeting's own name beats its circuit, town or country. Several meetings can
+        # share a venue (2020: Bahrain and Sakhir GPs both in Sakhir; Austrian and Styrian
+        # GPs both in Austria), and asking again by name would otherwise stay ambiguous.
+        found = [(m, c) for m, c in meetings if hit(m.name)] or [
+            (m, c) for m, c in meetings if any(hit(text) for text in _venue(c))
+        ]
     if not found:
         names = ", ".join(m.name for m, _ in meetings)
         raise ToolError(
@@ -160,7 +235,10 @@ def find_session(db: Session, params: FindSessionInput) -> ToolResult:
                     for m, c in found
                 ],
             },
-            caveats=["Several meetings match; call find_session again with a more specific name."],
+            caveats=[
+                "Several meetings match. Call find_session again with the exact grand_prix "
+                "name of one candidate, or its round number as grand_prix (e.g. '16')."
+            ],
         )
 
     meeting, circuit = found[0]
@@ -277,6 +355,17 @@ def _trend(points: list[tuple[int, int]]) -> float | None:
     return round(slope_ms / 1000, 3)
 
 
+def _samples_during(weather: list[WeatherSample], laps: list[Lap]) -> list[WeatherSample]:
+    """Weather samples taken while these laps were run."""
+    timed = [lap for lap in laps if lap.started_at]
+    if not timed:
+        return []
+    start = min(lap.started_at for lap in timed)
+    last = max(timed, key=lambda lap: lap.started_at)
+    end = last.started_at + timedelta(milliseconds=last.lap_time_ms or 120_000)
+    return [w for w in weather if start <= w.sampled_at <= end]
+
+
 def compare_stint_pace(db: Session, params: StintPaceInput) -> ToolResult:
     session, meeting, year = _session(db, params.session_id)
     coverage = _coverage(db, params.session_id)
@@ -307,6 +396,15 @@ def compare_stint_pace(db: Session, params: StintPaceInput) -> ToolResult:
         caveats.append(
             "Some provider stint records for this session were contradictory and are excluded."
         )
+    has_pit_data = coverage.get(Dataset.PIT_STOPS.value, {}).get("status") in (
+        "available",
+        "partial",
+    )
+    weather = db.scalars(
+        select(WeatherSample)
+        .where(WeatherSample.session_id == params.session_id, WeatherSample.rainfall.is_not(None))
+        .order_by(WeatherSample.sampled_at)
+    ).all()
     providers: set[int] = set()
     results = []
     for name in params.drivers:
@@ -325,11 +423,28 @@ def compare_stint_pace(db: Session, params: StintPaceInput) -> ToolResult:
         }
         trusted = [s for s in stints if s.quality_status is QualityStatus.CONFIRMED]
         last_lap = max((lap.lap_number for lap in laps), default=0)
+        pit_laps = set(db.scalars(select(PitStop.lap).where(PitStop.entry_id == entry.id)))
+        spans = merge_stint_fragments(
+            [
+                StintSpan(s.compound, s.lap_start, s.lap_end or last_lap, s.tyre_age_at_start)
+                for s in trusted
+            ],
+            pit_laps,
+            has_pit_data,
+        )
+        if len(spans) < len(trusted):
+            caveats.append(
+                f"{driver.full_name}: {len(trusted)} provider stint records joined into "
+                f"{len(spans)} stints (same tyre, no pit stop between them)."
+            )
 
         stint_rows = []
-        for stint in trusted:
-            end = stint.lap_end or last_lap
+        # Numbered 1, 2, 3 in lap order, after joining fragments: provider numbers can
+        # skip or split (live: Australia 2025).
+        for number, stint in enumerate(spans, start=1):
+            end = stint.lap_end
             in_stint = [lap for lap in laps if stint.lap_start <= lap.lap_number <= end]
+            rain = [sample.rainfall for sample in _samples_during(weather, in_stint)]
             usable = [
                 lap
                 for lap in in_stint
@@ -342,9 +457,10 @@ def compare_stint_pace(db: Session, params: StintPaceInput) -> ToolResult:
             age0 = stint.tyre_age_at_start or 0
             stint_rows.append(
                 {
-                    "stint": stint.stint_number,
+                    "stint": number,
                     "compound": stint.compound.value,
                     "laps": f"{stint.lap_start}-{end}",
+                    "conditions": stint_conditions(stint.compound, rain) or "unknown",
                     "tyre_age_at_start": age0,
                     "clean_laps": len(clean),
                     "representative": representative,
@@ -378,6 +494,12 @@ def compare_stint_pace(db: Session, params: StintPaceInput) -> ToolResult:
 
     if not results:
         raise ToolError("None of the requested drivers took part in this session. " + caveats[-1])
+    if any(
+        stint["conditions"] in ("drying", "changing")
+        for driver in results
+        for stint in driver["stints"]
+    ):
+        caveats.append(CONDITIONS_CAVEAT)
     return ToolResult(
         data={"session": _label(meeting, year, session), "drivers": results},
         sources=_sources(db, providers),

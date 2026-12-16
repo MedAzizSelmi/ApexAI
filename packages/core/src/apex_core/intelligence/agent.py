@@ -21,7 +21,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
 
-from apex_core.intelligence.grounding import evidence_values, verify
+from apex_core.intelligence.grounding import Evidence, evidence_values, verify
 from apex_core.intelligence.llm import LLMClient
 from apex_core.intelligence.tools import TOOLS, TOOLS_BY_NAME
 
@@ -33,12 +33,17 @@ SYSTEM_PROMPT = """You are Apex AI, a Formula 1 data analyst. Today is {today}.
 Rules:
 - Use the tools for every factual statement about results, times, gaps, tyres or pace.
   Never state a figure that is not in a tool result (differences between two tool
-  figures are fine). Never estimate or recall numbers from memory.
+  figures are fine; write them with 3 decimals, e.g. 0.436 s). Never estimate or
+  recall numbers from memory, including weather, points or anything no tool returned.
 - Start with find_session. If a year isn't given, use the most recent season and say so.
 - If data is missing or partial, say so plainly; use get_data_coverage to explain why.
 - Mention the tools' caveats when they matter (e.g. pace trends are not fuel-corrected).
-- Times are in seconds with millisecond precision. Be concise: lead with the answer,
-  then the supporting figures."""
+- When a stint's conditions are drying or changing, explain its lap-time trend by the
+  track conditions, not by tyre wear.
+- Times are in seconds with millisecond precision.
+- Be concise: open with a one-sentence answer, then only the figures that support it.
+  Stay under about 200 words unless the user asks for detail; mention unrepresentative
+  stints in one line instead of listing their figures."""
 
 
 class AgentState(TypedDict):
@@ -46,7 +51,8 @@ class AgentState(TypedDict):
     tool_calls: int
     revisions: int
     trace: list[dict[str, Any]]
-    evidence: list[float]
+    observations: list[dict[str, Any]]
+    evidence: Evidence
     sources: list[str]
     usage: dict[str, int]
     models: list[str]
@@ -59,6 +65,9 @@ class AgentResult:
     question: str
     answer: str
     trace: list[dict[str, Any]] = field(default_factory=list)
+    # What each successful tool returned (data + caveats). Used by the evaluation suite;
+    # left out of as_dict() so API responses stay small.
+    observations: list[dict[str, Any]] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
     grounding: dict[str, Any] = field(default_factory=dict)
     usage: dict[str, int] = field(default_factory=dict)
@@ -118,6 +127,7 @@ def build_agent(
             list(state["evidence"]),
             set(state["sources"]),
         )
+        observations = list(state["observations"])
         count = state["tool_calls"]
         with session_factory() as db:
             for call in messages[-1]["tool_calls"]:
@@ -134,6 +144,9 @@ def build_agent(
                     if ok:
                         evidence.extend(evidence_values(result.data))
                         sources.update(result.sources)
+                        observations.append(
+                            {"tool": name, "data": result.data, "caveats": result.caveats}
+                        )
                 count += 1
                 trace.append(
                     {
@@ -163,6 +176,7 @@ def build_agent(
             "messages": messages,
             "tool_calls": count,
             "trace": trace,
+            "observations": observations,
             "evidence": sorted(set(evidence)),
             "sources": sorted(sources),
         }
@@ -213,6 +227,7 @@ def run_agent(
         "tool_calls": 0,
         "revisions": 0,
         "trace": [],
+        "observations": [],
         "evidence": [],
         "sources": [],
         "usage": {},
@@ -232,6 +247,7 @@ def run_agent(
         question=question,
         answer=answer,
         trace=final["trace"],
+        observations=final["observations"],
         sources=final["sources"],
         grounding=grounding,
         usage=final["usage"],

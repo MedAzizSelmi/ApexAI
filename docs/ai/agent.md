@@ -12,7 +12,7 @@ question ──► model ──(tool calls)──► tools ──► model ─�
 
 1. **The model decides, the tools compute.** Every number in an answer comes from a deterministic tool over the database. The model chooses which tools to call and explains the results.
 2. **Bounded.** A tool-call budget (default 8) caps cost and prevents loops. When it's spent, tools are withdrawn and the model must answer with what it has.
-3. **Verified.** Before an answer is returned, every decimal figure in it is checked against the tool evidence. A figure is accepted if it equals an evidence value, or the difference between two values (for example "0.4 s slower"), at the precision it's written with. If something is unsupported, the model gets **one** chance to correct itself. Anything still unsupported is **flagged in the answer**, never silently passed on.
+3. **Verified.** Before an answer is returned, every decimal figure in it is checked against the tool evidence. A figure is accepted if it equals a decimal value a tool returned, or the difference between two values *of the same field* written with at least 2 decimals (for example "0.436 s slower" from two drivers' mean lap times), at the precision it's written with. Integers (positions, laps, ids) never support decimal figures. The first version allowed differences between any two numbers, which let invented weather figures through; see the engineering log. If something is unsupported, the model gets **one** chance to correct itself. Anything still unsupported is **flagged in the answer**, never silently passed on.
 4. **Honest about data.** Tools report missing and partial data (from `session_data_coverage`) and their own method limits, and the model is instructed to pass them on.
 5. **Provider-independent.** The agent depends on an `LLMClient` protocol. Production uses LiteLLM (any provider, or a local model); tests use a scripted LLM, so they're deterministic, free and need no API key.
 
@@ -77,3 +77,18 @@ Providers are sometimes briefly unavailable. For example, a newly released model
 - One agent with four tools. The blueprint's specialist agents (strategy, tyre, research/RAG, prediction) come in Epic 4, built on this same tool contract.
 - No streaming yet. The chat UI will stream each step over WebSocket.
 - An **evaluation set** (benchmark questions with expected tool calls and facts) is the next quality step, so model or prompt changes can be measured (Epic 7).
+
+## Stint conditions and numbering
+
+`compare_stint_pace` labels each stint with its track **conditions**, from the weather
+samples taken during its laps and the tyre compound: `dry`, `wet`, `drying` (intermediates
+or wets with no rain falling), `changing` (rain in some samples, or rain on slicks) or
+`unknown` (no samples). When any stint is drying or changing, a caveat tells the model that
+trends there reflect the track, not tyre wear. Stints are numbered 1, 2, 3 in lap order;
+provider numbers aren't shown because they can skip (contradictory fragments excluded).
+
+**Fragments are joined.** OpenF1 can split one real stint into pieces (Australia 2025: one-lap
+"stints" on laps 1, 2 and 3 behind the safety car, then the same tyres to lap 33). Adjacent
+stints on the same compound are joined unless a pit stop separates them; without pit data,
+a stint starting on fresh tyres (age 0) counts as a real change. Stored data stays exactly
+as the provider sent it: joining is analysis, done in the tool, and reported in a caveat.

@@ -1,15 +1,22 @@
 """Agent tools over real ingested data (Austria 2023 fixtures, isolated as year 2099)."""
 
 import pytest
+from apex_core.domain.f1.enums import Compound
 from apex_core.infrastructure.database.models import Lap
 from apex_core.ingestion import IngestionPipeline
 from apex_core.intelligence.tools import TOOLS_BY_NAME
+from apex_core.intelligence.tools.f1 import (
+    StintSpan,
+    clean_laps_of,
+    merge_stint_fragments,
+    stint_conditions,
+)
 from apex_core.intelligence.tools.f1 import _trend as compute_trend
-from apex_core.intelligence.tools.f1 import clean_laps_of
 from conftest import new_session
 from ingestion_helpers import isolate
 from jolpica_helpers import fake_jolpica_batch
 from openf1_helpers import fake_openf1_batch
+from sqlalchemy import select
 
 
 @pytest.fixture
@@ -49,6 +56,46 @@ def test_find_session_by_country_circuit_town_or_round(db):
             run(db, "find_session", year=2099, grand_prix=alias).data["session_id"]
             == data["session_id"]
         )
+
+
+def test_a_meeting_name_beats_a_shared_venue(db):
+    """Live 2020: the Sakhir GP shares the Bahrain GP's circuit, which is in the town of
+    Sakhir. 'Sakhir Grand Prix' stayed ambiguous forever and the agent never got results.
+    Mirrored here: a 'Spielberg Grand Prix' at the Austrian GP's circuit in Spielberg."""
+    from apex_core.infrastructure.database.models import F1Session, Meeting
+
+    austrian = db.get(F1Session, austria(db)).meeting
+    provenance = {
+        k: getattr(austrian, k) for k in ("source_provider_id", "license_class", "quality_status")
+    }
+    styrian = Meeting(
+        season_id=austrian.season_id,
+        round=99,
+        slug="2099-spielberg-grand-prix",
+        name="Spielberg Grand Prix",
+        circuit_id=austrian.circuit_id,
+        format=austrian.format,
+        **provenance,
+    )
+    db.add(styrian)
+    db.flush()
+    db.add(
+        F1Session(meeting_id=styrian.id, type="race", name="Race", status="completed", **provenance)
+    )
+    db.flush()
+
+    def label(name):
+        return run(db, "find_session", year=2099, grand_prix=name).data.get("label")
+
+    assert label("Austria") == "2099 Austrian Grand Prix, race"  # name, not country
+    assert label("Spielberg Grand Prix") == "2099 Spielberg Grand Prix, race"
+    assert label("99") == "2099 Spielberg Grand Prix, race"
+    shared = run(db, "find_session", year=2099, grand_prix="Red Bull Ring")
+    assert {c["grand_prix"] for c in shared.data["candidates"]} == {
+        "Austrian Grand Prix",
+        "Spielberg Grand Prix",
+    }
+    assert "round number" in shared.caveats[0]
 
 
 def test_ambiguous_and_unknown_names_help_the_model_recover(db):
@@ -99,6 +146,7 @@ def test_stint_pace_excludes_pit_laps_and_computes_a_trend(db):
     assert ver["mean_s"] == 69.675
     assert ver["representative"] is False  # 4 clean laps: indicative only, no trend
     assert ver["trend_s_per_lap"] is None
+    assert ver["stint"] == 1 and ver["conditions"] == "dry"  # 3 samples, no rain
 
     soft, hard = drivers["LEC"]["stints"]
     assert (soft["compound"], hard["compound"]) == ("soft", "hard")
@@ -108,6 +156,95 @@ def test_stint_pace_excludes_pit_laps_and_computes_a_trend(db):
     assert any("NOT fuel-corrected" in c for c in result.caveats)
     assert any("contradictory" in c for c in result.caveats)  # the fixture's rejected stint
     assert "apex_test2 (internal_derived)" in result.sources
+
+
+def test_stints_are_numbered_in_lap_order_and_carry_their_conditions(db):
+    """Live Australia 2025: provider stint numbers started at 4 (earlier fragments were
+    contradictory), and lap times falling on intermediates were blamed on fuel burn-off
+    when the track was drying."""
+    from apex_core.infrastructure.database.models import (
+        Driver,
+        SessionEntry,
+        Stint,
+        WeatherSample,
+    )
+
+    session_id = austria(db)
+    # Verstappen's stint explicitly: an unordered .first() returned another driver's stint
+    # on a different machine, since PostgreSQL guarantees no row order without ORDER BY.
+    ver_stint = db.scalars(
+        select(Stint)
+        .join(SessionEntry)
+        .join(Driver, SessionEntry.driver_id == Driver.id)
+        .where(SessionEntry.session_id == session_id, Driver.code == "VER")
+    ).one()
+    ver_stint.stint_number, ver_stint.compound = 4, Compound.INTERMEDIATE
+    db.flush()
+    stint = run(db, "compare_stint_pace", session_id=session_id, drivers=["VER"]).data["drivers"][
+        0
+    ]["stints"][0]
+    assert stint["stint"] == 1
+    assert stint["conditions"] == "drying"  # inters, no rain falling
+
+    for sample in db.scalars(select(WeatherSample).where(WeatherSample.session_id == session_id)):
+        sample.rainfall = True
+    db.flush()
+    wet = run(db, "compare_stint_pace", session_id=session_id, drivers=["VER"])
+    assert wet.data["drivers"][0]["stints"][0]["conditions"] == "wet"
+    assert not any("drying" in c for c in wet.caveats)  # steady wet: no changing caveat
+
+
+def _span(compound, start, end, age=None):
+    return StintSpan(Compound(compound), start, end, age)
+
+
+def _shape(spans):
+    return [(s.compound.value, s.lap_start, s.lap_end, s.fragments) for s in spans]
+
+
+def test_one_lap_fragments_of_one_stint_are_joined():
+    """Live Australia 2025: one-lap 'stints' on laps 1, 2, 3 behind the safety car, then the
+    same inters to lap 33. Real race: inters 1-33, hards 34-43, inters 44-57."""
+    provider = [
+        _span("intermediate", 1, 1, 0),
+        _span("intermediate", 2, 2, 1),
+        _span("intermediate", 3, 3, 2),
+        _span("intermediate", 4, 33, 3),
+        _span("hard", 34, 43, 0),
+        _span("intermediate", 44, 57, 0),
+    ]
+    merged = merge_stint_fragments(provider, pit_laps={33, 43}, has_pit_data=True)
+    assert _shape(merged) == [
+        ("intermediate", 1, 33, 4),
+        ("hard", 34, 43, 1),
+        ("intermediate", 44, 57, 1),
+    ]
+    assert provider[0].lap_end == 1  # inputs are not modified
+
+
+def test_a_pit_stop_for_the_same_compound_keeps_two_stints():
+    spans = [_span("intermediate", 1, 20, 0), _span("intermediate", 21, 40, 0)]
+    assert len(merge_stint_fragments(spans, pit_laps={20}, has_pit_data=True)) == 2
+    # no pit data: fresh tyres (age 0) are taken as a change...
+    assert len(merge_stint_fragments(spans, pit_laps=set(), has_pit_data=False)) == 2
+    # ...but a continuing tyre age is a fragment
+    spans[1].tyre_age_at_start = 20
+    assert len(merge_stint_fragments(spans, pit_laps=set(), has_pit_data=False)) == 1
+
+
+@pytest.mark.parametrize(
+    ("compound", "rain", "expected"),
+    [
+        ("intermediate", [False, False], "drying"),
+        ("intermediate", [True, False], "changing"),
+        ("wet", [True, True], "wet"),
+        ("medium", [False, False], "dry"),
+        ("soft", [False, True], "changing"),
+        ("hard", [], None),
+    ],
+)
+def test_stint_conditions(compound, rain, expected):
+    assert stint_conditions(Compound(compound), rain) == expected
 
 
 def _laps(*seconds):

@@ -86,6 +86,8 @@ class LiteLLMClient:
     def complete(self, messages: list[dict[str, Any]], tools: list[dict] | None) -> LLMReply:
         import litellm  # heavy import: only when a real model is used
 
+        litellm.suppress_debug_info = True  # no "Give Feedback" banner on every error
+
         transient = _transient_errors()
         models = [self.model] + ([self.fallback_model] if self.fallback_model else [])
         last_error: Exception | None = None
