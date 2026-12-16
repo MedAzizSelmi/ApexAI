@@ -873,7 +873,12 @@ class IngestionPipeline:
                 continue
             stored = self._stored_count(obs.dataset, session_id)
             count = obs.record_count if stored is None else stored
-            status = CoverageStatus.AVAILABLE if count > 0 else CoverageStatus.UNAVAILABLE
+            if count == 0:
+                status = CoverageStatus.UNAVAILABLE
+            elif obs.issues > 0:
+                status = CoverageStatus.PARTIAL  # some provider rows were unusable or conflicting
+            else:
+                status = CoverageStatus.AVAILABLE
             statement = insert(SessionDataCoverage).values(
                 session_id=session_id,
                 dataset=obs.dataset,

@@ -76,9 +76,13 @@ def test_openf1_links_to_jolpica_entities_instead_of_duplicating(
     identity = report.identity
     assert identity["meeting:linked"] == 22  # computed rounds match Jolpica's
     assert identity["session:linked"] >= 110
-    assert identity["driver:linked"] == 3  # #1, #16, #4 confirmed by code
-    assert identity["driver:new"] == 1  # #99 has never raced: a genuinely new driver
-    assert identity["constructor:linked"] == 3  # "Red Bull Racing" -> Jolpica's "Red Bull"
+    # #1, #16, #4 confirmed by car number + code. #99 never raced: new, unless a driver of
+    # the same name already exists in this database (then the name rule links to it).
+    assert identity["driver:linked"] >= 3
+    assert identity["driver:linked"] + identity["driver:new"] == 4
+    # "Red Bull Racing" -> Jolpica's "Red Bull", Ferrari, McLaren; the test team as for #99.
+    assert identity["constructor:linked"] >= 3
+    assert identity["constructor:linked"] + identity["constructor:new"] == 4
 
     with new_session(connection) as db:
         meetings = db.scalar(
@@ -175,7 +179,10 @@ def test_coverage_combines_both_providers(connection, jolpica_batch, openf1_batc
         ).all()
     coverage = {d: (s, n) for d, s, n in rows}
     assert coverage[Dataset.RESULTS] == (CoverageStatus.AVAILABLE, 20)  # Jolpica
-    assert coverage[Dataset.LAPS] == (CoverageStatus.AVAILABLE, 15)  # OpenF1
+    # OpenF1: one impossible lap (lap 0) and one inverted stint were rejected, so those
+    # datasets are only partially reliable; the pit-stop data was clean.
+    assert coverage[Dataset.LAPS] == (CoverageStatus.PARTIAL, 15)
+    assert coverage[Dataset.STINTS] == (CoverageStatus.PARTIAL, 4)
     assert coverage[Dataset.PIT_STOPS] == (CoverageStatus.AVAILABLE, 1)
 
 
