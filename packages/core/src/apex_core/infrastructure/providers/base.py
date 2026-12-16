@@ -24,6 +24,9 @@ class CoverageObservation:
     dataset: Dataset
     record_count: int
     issues: int = 0
+    # False when the dataset doesn't exist for this kind of session (e.g. pit stops in
+    # qualifying): zero records then means "not applicable", not "missing".
+    applicable: bool = True
 
 
 @dataclass

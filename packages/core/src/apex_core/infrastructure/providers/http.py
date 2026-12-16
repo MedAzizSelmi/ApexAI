@@ -74,7 +74,9 @@ class RateLimiter:
                     self._sent.popleft()
                 if len(self._sent) >= self._per_window:
                     delay = self._window - (now - self._sent[0])
-                    logger.info("Sustained rate limit reached; waiting %.1fs", delay)
+                    # Short waits are normal pacing; only long ones are worth showing.
+                    log = logger.info if delay >= 5 else logger.debug
+                    log("Rate limit reached; waiting %.0fs", delay)
                     self._sleep(delay)
                     waited += delay
                     now = self._clock()
@@ -91,6 +93,23 @@ class RateLimiter:
             self._last = now
             self._sent.append(now)
             return waited
+
+
+_SHARED_LIMITERS: dict[str, RateLimiter] = {}
+_SHARED_LOCK = threading.Lock()
+
+
+def shared_rate_limiter(key: str, factory: Callable[[], RateLimiter]) -> RateLimiter:
+    """One limiter per provider per process, shared by every client in that process.
+
+    Long jobs create many clients (one per season); a per-client limiter would forget the
+    requests made by previous seasons and exceed sustained quotas. Sharing across several
+    processes or machines needs a Redis-backed limiter (APEX-018).
+    """
+    with _SHARED_LOCK:
+        if key not in _SHARED_LIMITERS:
+            _SHARED_LIMITERS[key] = factory()
+        return _SHARED_LIMITERS[key]
 
 
 # --------------------------------------------------------------------------- responses

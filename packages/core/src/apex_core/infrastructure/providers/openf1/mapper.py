@@ -307,6 +307,7 @@ def map_session_data(session: OSession, payloads: dict[str, RawResponse]) -> Map
     out = MappedRecords()
     year = session.year
     sref = session_ref(session.session_key)
+    session_type = SESSION_TYPES.get(session.session_name.strip().lower())
     tag = f"openf1 session {session.session_key}"
 
     # ---- drivers -> drivers, teams, entries
@@ -394,7 +395,13 @@ def map_session_data(session: OSession, payloads: dict[str, RawResponse]) -> Map
                     count += 1
         out.coverage.append(
             CoverageObservation(
-                PROVIDER, sref, Dataset.PIT_STOPS, count, issues=len(raw.payload) - count
+                PROVIDER,
+                sref,
+                Dataset.PIT_STOPS,
+                count,
+                issues=len(raw.payload) - count,
+                # Pit stops are a race concept; OpenF1 rarely records them elsewhere.
+                applicable=count > 0 or session_type in (SessionType.RACE, SessionType.SPRINT),
             )
         )
 

@@ -1,10 +1,16 @@
 from datetime import UTC, datetime
 
+import redis
+from apex_core.config import get_settings
 from apex_core.domain.f1.enums import SessionType
 from apex_core.infrastructure.providers.http import ProviderUnavailableError
+from apex_core.ingestion.backfill import Backfill, BackfillConfig, Unit
 from apex_core.ingestion.jobs import ingest_jolpica, ingest_openf1
 
 from apex_worker.celery_app import app
+
+BACKFILL_LOCK = "apex:backfill:lock"
+BACKFILL_LOCK_SECONDS = 3 * 3600  # longer than any single season takes
 
 
 @app.task(name="apex.system.ping")
@@ -57,3 +63,48 @@ def _summary(result) -> dict:
         "identity": stats.get("identity", {}),
         "warnings": len(result.report.warnings) if result.report else 0,
     }
+
+
+@app.task(name="apex.ingest.backfill_step", bind=True, acks_late=False)
+def backfill_step(
+    self,
+    config: dict,
+    max_units: int | None = None,
+    failed: list[list] | None = None,
+    done_count: int = 0,
+) -> dict:
+    """Run ONE unit of the historical import, then schedule the next step.
+
+    One short task per season instead of one multi-hour task: nothing is lost if the
+    worker restarts, and the Redis broker never redelivers a long-running task. A lock
+    guarantees a single importer at a time even if `run --celery` is started twice.
+    """
+    lock = redis.Redis.from_url(get_settings().redis_url).lock(
+        BACKFILL_LOCK, timeout=BACKFILL_LOCK_SECONDS, blocking=False
+    )
+    if not lock.acquire():
+        return {"status": "another importer is running; not started"}
+
+    failed_units = {Unit(provider, year) for provider, year in (failed or [])}
+    try:
+        backfill = Backfill(BackfillConfig.from_dict(config))
+        pending = backfill.pending(failed_units)
+        if not pending or (max_units is not None and done_count >= max_units):
+            return {"status": "complete", "units_run": done_count, "failed": failed or []}
+        unit = pending[0]
+        try:
+            backfill.run_unit(unit)
+        except Exception:  # the run row already records the error; move on
+            failed_units.add(unit)
+    finally:
+        lock.release()
+
+    backfill_step.apply_async(
+        kwargs={
+            "config": config,
+            "max_units": max_units,
+            "failed": [[u.provider, u.year] for u in sorted(failed_units)],
+            "done_count": done_count + 1,
+        }
+    )
+    return {"status": "continuing", "unit": str(unit), "units_run": done_count + 1}

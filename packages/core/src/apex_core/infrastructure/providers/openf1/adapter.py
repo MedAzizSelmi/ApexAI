@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
@@ -15,6 +16,8 @@ from apex_core.infrastructure.providers.openf1.mapper import (
     map_calendar,
     map_session_data,
 )
+
+logger = logging.getLogger(__name__)
 
 SESSION_ENDPOINTS = ("drivers", "laps", "stints", "pit", "race_control", "weather")
 
@@ -68,13 +71,20 @@ class OpenF1Adapter:
         """Calendar plus timing data for completed sessions of the requested types."""
         wanted = set(sessions)
         batch, calendar = self.fetch_calendar(year, now=now)
-        for selected in calendar:
-            if selected.session_type not in wanted:
-                continue
-            if round_ is not None and selected.round != round_:
-                continue
-            if selected.status is not SessionStatus.COMPLETED:
-                continue
+        selected_sessions = [
+            s
+            for s in calendar
+            if s.session_type in wanted
+            and (round_ is None or s.round == round_)
+            and s.status is SessionStatus.COMPLETED
+        ]
+        total = len(selected_sessions)
+        for number, selected in enumerate(selected_sessions, start=1):
             batch.extend(self.fetch_session(selected))
+            logger.info(
+                "openf1 %s: session %d/%d fetched (round %d %s, ~%d/%d requests)",
+                year, number, total, selected.round, selected.session_type.value,
+                2 + 6 * number, 2 + 6 * total,
+            )  # fmt: skip
         batch.records = deduplicate(batch.records)
         return batch

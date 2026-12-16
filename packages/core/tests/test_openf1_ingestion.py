@@ -5,6 +5,7 @@ laps, stints, pit stops, race control and weather. Both batches are isolated to 
 providers and year 2099 (see ingestion_helpers.py), and every test is rolled back.
 """
 
+import httpx
 import pytest
 from apex_core.domain.f1.enums import CoverageStatus, Dataset, SessionType
 from apex_core.infrastructure.database.models import (
@@ -22,12 +23,13 @@ from apex_core.infrastructure.database.models import (
     Stint,
     WeatherSample,
 )
+from apex_core.infrastructure.providers.openf1 import OpenF1Adapter, OpenF1Client
 from apex_core.ingestion import IngestionPipeline
 from apex_core.ingestion.report import Outcome
 from conftest import new_session
 from ingestion_helpers import TEST_PROVIDERS, isolate
-from jolpica_helpers import fake_jolpica_batch
-from openf1_helpers import fake_openf1_batch, load
+from jolpica_helpers import AFTER_2023, fake_jolpica_batch
+from openf1_helpers import FakeOpenF1, fake_openf1_batch, load
 from sqlalchemy import func, select
 
 JOLPICA, OPENF1 = TEST_PROVIDERS["jolpica"], TEST_PROVIDERS["openf1"]
@@ -256,3 +258,97 @@ def test_openf1_first_then_jolpica_does_not_duplicate_drivers(
     assert after_openf1 - before <= 1  # at most one new Leclerc
     assert leclercs() == after_openf1  # Jolpica created no second one
     assert report.identity["driver:linked"] >= 3
+
+
+# --------------------------------------------------------------------------- driver swaps
+
+
+def test_mid_season_driver_swap_does_not_block_team_identity(connection, load_fixture):
+    """Regression (live 2026 data): sister teams swapping drivers were held.
+
+    Simulated swap: Leclerc races for Red Bull in the Baku sprint (Jolpica), and OpenF1
+    lists him under "Red Bull Racing" there but under "Ferrari" in Austria. Asking
+    "which team did this driver race for at this meeting?" per pair links both teams.
+    """
+    import httpx
+    from apex_core.infrastructure.providers.jolpica import JolpicaAdapter, JolpicaClient
+    from apex_core.infrastructure.providers.openf1 import OpenF1Adapter, OpenF1Client
+    from jolpica_helpers import AFTER_2023, FakeJolpica
+    from openf1_helpers import FakeOpenF1
+
+    jolpica = FakeJolpica(load_fixture)
+    for race in jolpica.tables["2023/sprint/"][1]:
+        for row in race["SprintResults"]:
+            if row["Driver"]["driverId"] == "leclerc":
+                row["Constructor"] = {
+                    "constructorId": "red_bull",
+                    "name": "Red Bull",
+                    "nationality": "Austrian",
+                }
+    jolpica_batch = JolpicaAdapter(
+        JolpicaClient.create(
+            transport=httpx.MockTransport(jolpica.handler), sleep=lambda s: None, clock=lambda: 0.0
+        )
+    ).fetch_season(2023, now=AFTER_2023)
+
+    baku_sprint = next(
+        s["session_key"]
+        for s in load("sessions_2023.json")
+        if s["meeting_key"] == 1304 and s["session_name"] == "Sprint"
+    )
+    baku_drivers = [
+        d | {"session_key": baku_sprint, "team_name": "Red Bull Racing"}
+        for d in load("drivers_9155.json")
+        if d.get("driver_number") in (1, 16)
+    ]
+    server = FakeOpenF1(extra={baku_sprint: {"drivers": baku_drivers}})
+    openf1_batch = OpenF1Adapter(
+        OpenF1Client.create(
+            transport=httpx.MockTransport(server.handler), sleep=lambda s: None, clock=lambda: 0.0
+        )
+    ).fetch_season(2023, sessions=[SessionType.RACE, SessionType.SPRINT], now=AFTER_2023)
+
+    ingest(connection, isolate(jolpica_batch))
+    report = ingest(connection, isolate(openf1_batch))
+
+    assert report.identity.get("constructor:held", 0) == 0
+    assert not [w for w in report.warnings if "identity held" in w]
+    with new_session(connection) as db:
+        from apex_core.infrastructure.database.models import ExternalId
+
+        linked = dict(
+            db.execute(
+                select(ExternalId.external_id, Constructor.name)
+                .join(Constructor, Constructor.id == ExternalId.entity_id)
+                .join(Provider, Provider.id == ExternalId.provider_id)
+                .where(Provider.slug == OPENF1, ExternalId.entity_type == "constructor")
+            ).all()
+        )
+    assert linked["red-bull-racing"] == "Red Bull"
+    assert linked["ferrari"] == "Ferrari"
+
+
+def test_qualifying_without_pit_data_is_not_applicable(connection, jolpica_batch):
+    """Live 2026 data: 18 qualifying sessions had no pit data, reported as 'unavailable'."""
+    from apex_core.domain.f1.enums import CoverageStatus as CS
+
+    server = FakeOpenF1()  # only the race has data; qualifying returns nothing
+    batch = OpenF1Adapter(
+        OpenF1Client.create(
+            transport=httpx.MockTransport(server.handler), sleep=lambda s: None, clock=lambda: 0.0
+        )
+    ).fetch_season(2023, 9, sessions=[SessionType.RACE, SessionType.QUALIFYING], now=AFTER_2023)
+    ingest(connection, jolpica_batch)
+    ingest(connection, isolate(batch))
+    with new_session(connection) as db:
+        rows = db.execute(
+            select(F1Session.type, SessionDataCoverage.dataset, SessionDataCoverage.status)
+            .join(F1Session, SessionDataCoverage.session_id == F1Session.id)
+            .join(Meeting, F1Session.meeting_id == Meeting.id)
+            .join(Season, Meeting.season_id == Season.id)
+            .where(Season.year == 2099, Meeting.round == 9)
+        ).all()
+    coverage = {(t.value, d.value): s for t, d, s in rows}
+    assert coverage[("qualifying", "pit_stops")] is CS.NOT_APPLICABLE
+    assert coverage[("qualifying", "laps")] is CS.UNAVAILABLE  # laps *should* exist: a real gap
+    assert coverage[("race", "pit_stops")] is CS.AVAILABLE

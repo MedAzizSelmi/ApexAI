@@ -213,3 +213,17 @@ def test_contradictory_stints_from_the_2025_australian_gp():
 
     (coverage,) = mapped.coverage
     assert (coverage.record_count, coverage.issues) == (16, 5 + 2)
+
+
+def test_empty_pit_data_is_not_applicable_outside_races():
+    def session(name):
+        return OSession.model_validate(
+            {"session_key": 1, "meeting_key": 1, "year": 2026, "session_name": name,
+             "date_start": "2026-05-23T14:00:00+00:00"}
+        )  # fmt: skip
+
+    empty = {"pit": raw("pit", [])}
+    (quali,) = map_session_data(session("Qualifying"), empty).coverage
+    (race,) = map_session_data(session("Race"), empty).coverage
+    assert (quali.record_count, quali.applicable) == (0, False)
+    assert (race.record_count, race.applicable) == (0, True)  # a race without stops is a gap
