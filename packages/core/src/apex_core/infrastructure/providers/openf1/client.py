@@ -12,6 +12,7 @@ from apex_core.infrastructure.providers.http import (
     ProviderHttpClient,
     RateLimiter,
     RawResponse,
+    shared_rate_limiter,
 )
 
 BASE_URL = "https://api.openf1.org/v1"
@@ -32,9 +33,14 @@ class OpenF1Client:
         clock: Callable[[], float] = time.monotonic,
     ) -> OpenF1Client:
         # Free tier: 3 requests/second and 30 requests/minute. We stay just under both.
-        limiter = RateLimiter(
-            per_second=2.5, per_window=28, window_seconds=60, clock=clock, sleep=sleep
-        )
+        def make() -> RateLimiter:
+            return RateLimiter(
+                per_second=2.5, per_window=28, window_seconds=60, clock=clock, sleep=sleep
+            )
+
+        # Real time -> one limiter for the whole process; injected time (tests) -> private.
+        is_real_time = clock is time.monotonic and sleep is time.sleep
+        limiter = shared_rate_limiter(cls.PROVIDER, make) if is_real_time else make()
         http = ProviderHttpClient(cls.PROVIDER, BASE_URL, limiter, transport=transport, sleep=sleep)
         return cls(http)
 

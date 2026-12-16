@@ -12,6 +12,7 @@ from apex_core.infrastructure.providers.http import (
     ProviderHttpClient,
     RateLimiter,
     RawResponse,
+    shared_rate_limiter,
 )
 from apex_core.infrastructure.providers.jolpica.schemas import JMRData, JRace
 
@@ -38,7 +39,12 @@ class JolpicaClient:
     ) -> JolpicaClient:
         # Published limits: burst 4 req/s, sustained 500 req/h (docs/rate_limits.md).
         # We stay slightly under both.
-        limiter = RateLimiter(per_second=3.5, per_window=480, clock=clock, sleep=sleep)
+        def make() -> RateLimiter:
+            return RateLimiter(per_second=3.5, per_window=480, clock=clock, sleep=sleep)
+
+        # Real time -> one limiter for the whole process; injected time (tests) -> private.
+        is_real_time = clock is time.monotonic and sleep is time.sleep
+        limiter = shared_rate_limiter(cls.PROVIDER, make) if is_real_time else make()
         http = ProviderHttpClient(cls.PROVIDER, BASE_URL, limiter, transport=transport, sleep=sleep)
         return cls(http)
 

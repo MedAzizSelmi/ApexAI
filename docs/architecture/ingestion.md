@@ -79,3 +79,32 @@ FROM ingestion_runs ORDER BY id DESC LIMIT 5;
 ## Tests
 
 `tests/test_ingestion.py` runs the real adapter against a fake Jolpica server, then moves the batch to a test-only provider and year 2099. The tests therefore don't depend on whatever real data is already in your database, and each test is rolled back afterwards.
+
+## Historical import (APEX-020)
+
+`apex_core.ingestion.backfill` fills the database season by season:
+
+```bash
+uv run python -m apex_core.ingestion.backfill plan     # what would run, request budget, time estimate
+uv run python -m apex_core.ingestion.backfill run      # run here (Ctrl+C is safe; run again to resume)
+uv run python -m apex_core.ingestion.backfill run --celery   # run in the background worker
+uv run python -m apex_core.ingestion.backfill status   # done / pending / failed per season
+uv run python -m apex_core.ingestion.backfill report   # per season: meetings, results, laps, partial, held
+```
+
+Options: `--jolpica-from/--jolpica-to` (default 1950 → current year), `--openf1-from/--openf1-to` (default 2023 → current year), `--sessions` (OpenF1, default qualifying, sprint and race), `--max-units N`, `--force`.
+
+| Rule | Why |
+|---|---|
+| A *unit* is one provider-season, run newest first | Recent data is useful soonest |
+| Within a season, Jolpica runs before OpenF1 | OpenF1's identity resolution links to what Jolpica created |
+| A past season with a succeeded **full-season** run is skipped | Resumable: an interruption loses at most one unit. Single-round runs don't count |
+| The current season always re-runs | Its data still changes; ingestion is idempotent |
+| A failed unit is recorded and the import continues | That season's OpenF1 unit is skipped; the season is retried on the next run |
+| Rate limiters are shared per process | Every season creates a new client, so a per-client limiter would forget earlier requests and exceed Jolpica's hourly quota |
+
+**Background mode.** `run --celery` enqueues `apex.ingest.backfill_step`. Each step imports **one** unit and then schedules the next. That means no multi-hour task (which the Redis broker could redeliver), and a worker restart loses nothing. A Redis lock ensures only one importer runs, even if started twice. Start the worker with `--pool=solo` (required on Windows, and the per-process limiter assumes a single worker process).
+
+**Limits of the current design:** the shared limiter is per process. Several worker processes or machines need the Redis-backed limiter (APEX-018).
+
+**Budget (full defaults):** Jolpica about 680 requests (~1.4 h at the sustained limit) plus OpenF1 about 1,250 requests (~45 min), so roughly **2–2.5 hours** in total.
