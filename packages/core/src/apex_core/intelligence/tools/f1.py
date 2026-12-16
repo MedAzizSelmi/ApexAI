@@ -111,6 +111,10 @@ class FindSessionInput(ToolInput):
 _FILLER = {"grand", "prix", "gp", "the", "of"}
 
 
+def _venue(circuit: Circuit) -> list[str]:
+    return [circuit.name, circuit.locality or "", circuit.country or ""]
+
+
 def find_session(db: Session, params: FindSessionInput) -> ToolResult:
     meetings = db.execute(
         select(Meeting, Circuit)
@@ -129,18 +133,20 @@ def find_session(db: Session, params: FindSessionInput) -> ToolResult:
     if not query:
         raise ToolError("Give a Grand Prix name, country, city or circuit.")
 
-    def matches(meeting: Meeting, circuit: Circuit) -> bool:
-        if query.isdigit():
-            return meeting.round == int(query)
-        # Every query word must *start* a word of the name ("austria" -> "Austrian"),
+    def hit(text: str) -> bool:
+        # Every query word must *start* a word of the text ("austria" -> "Austrian"),
         # so "USA" doesn't match "Lusail" the way a substring search would.
-        haystacks = [meeting.name, circuit.name, circuit.locality or "", circuit.country or ""]
-        return any(
-            all(any(w.startswith(q) for w in slugify(text).split("-")) for q in words)
-            for text in haystacks
-        )
+        return all(any(w.startswith(q) for w in slugify(text).split("-")) for q in words)
 
-    found = [(m, c) for m, c in meetings if matches(m, c)]
+    if query.isdigit():
+        found = [(m, c) for m, c in meetings if m.round == int(query)]
+    else:
+        # The meeting's own name beats its circuit, town or country. Several meetings can
+        # share a venue (2020: Bahrain and Sakhir GPs both in Sakhir; Austrian and Styrian
+        # GPs both in Austria), and asking again by name would otherwise stay ambiguous.
+        found = [(m, c) for m, c in meetings if hit(m.name)] or [
+            (m, c) for m, c in meetings if any(hit(text) for text in _venue(c))
+        ]
     if not found:
         names = ", ".join(m.name for m, _ in meetings)
         raise ToolError(
@@ -160,7 +166,10 @@ def find_session(db: Session, params: FindSessionInput) -> ToolResult:
                     for m, c in found
                 ],
             },
-            caveats=["Several meetings match; call find_session again with a more specific name."],
+            caveats=[
+                "Several meetings match. Call find_session again with the exact grand_prix "
+                "name of one candidate, or its round number as grand_prix (e.g. '16')."
+            ],
         )
 
     meeting, circuit = found[0]

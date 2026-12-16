@@ -1,0 +1,150 @@
+{
+  "dataset": "agent_v1",
+  "created_at": "2026-12-16T21:31:30+00:00",
+  "config": {
+    "llm_model": "gemini/gemini-3.5-flash",
+    "llm_fallback_model": "gemini/gemini-3.5-flash-lite",
+    "fingerprint": "7a04d1293247"
+  },
+  "complete": true,
+  "summary": {
+    "cases": 1,
+    "scored": 1,
+    "passed": 1,
+    "errors": 0,
+    "score": 1.0,
+    "by_category": {
+      "history": {
+        "passed": 1,
+        "run": 1
+      }
+    },
+    "failing_checks": {},
+    "grounded_rate": 1.0,
+    "mean_tool_calls": 2.0,
+    "median_seconds": 31.8,
+    "tokens": {
+      "prompt_tokens": 2805,
+      "completion_tokens": 76
+    },
+    "models": {
+      "gemini/gemini-3.5-flash-lite": 1
+    },
+    "judge": null
+  },
+  "cases": [
+    {
+      "id": "sakhir-2020-winner",
+      "category": "history",
+      "tags": [],
+      "question": "Who won the 2020 Sakhir Grand Prix?",
+      "answer": "Sergio P\u00e9rez won the 2020 Sakhir Grand Prix driving for Racing Point.",
+      "trace": [
+        {
+          "tool": "find_session",
+          "arguments": {
+            "grand_prix": "Sakhir",
+            "year": 2020,
+            "session": "race"
+          },
+          "ok": true,
+          "error": null,
+          "ms": 249.9
+        },
+        {
+          "tool": "get_session_results",
+          "arguments": {
+            "limit": 1,
+            "session_id": 12167
+          },
+          "ok": true,
+          "error": null,
+          "ms": 17.1
+        }
+      ],
+      "observations": [
+        {
+          "tool": "find_session",
+          "data": {
+            "session_id": 12167,
+            "label": "2020 Sakhir Grand Prix, race",
+            "round": 16,
+            "circuit": "Bahrain International Circuit",
+            "country": "Bahrain",
+            "date": "2020-12-06",
+            "status": "completed",
+            "data_coverage": {
+              "results": {
+                "status": "available",
+                "records": 20,
+                "provider": "jolpica"
+              }
+            }
+          },
+          "caveats": []
+        },
+        {
+          "tool": "get_session_results",
+          "data": {
+            "session": "2020 Sakhir Grand Prix, race",
+            "results": [
+              {
+                "position": 1,
+                "driver": "Sergio P\u00e9rez",
+                "code": "PER",
+                "team": "Racing Point",
+                "classification": "finished",
+                "grid": 5,
+                "laps": 87,
+                "status": "Finished",
+                "gap_to_winner_s": 0.0,
+                "points": 25.0
+              }
+            ]
+          },
+          "caveats": [
+            "gap_to_winner_s is only given for finishers on the lead lap."
+          ]
+        }
+      ],
+      "grounding": {
+        "checked": 0,
+        "unsupported": [],
+        "grounded": true
+      },
+      "usage": {
+        "prompt_tokens": 2805,
+        "completion_tokens": 76
+      },
+      "models": [
+        "gemini/gemini-3.5-flash-lite"
+      ],
+      "revisions": 0,
+      "seconds": 31.76,
+      "status": "passed",
+      "checks": [
+        {
+          "check": "answered",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "check": "tools",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "check": "includes_any:P\u00e9rez|Perez",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "check": "grounded",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "failed_checks": []
+    }
+  ]
+}

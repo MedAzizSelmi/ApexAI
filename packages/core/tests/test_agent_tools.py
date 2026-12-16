@@ -51,6 +51,46 @@ def test_find_session_by_country_circuit_town_or_round(db):
         )
 
 
+def test_a_meeting_name_beats_a_shared_venue(db):
+    """Live 2020: the Sakhir GP shares the Bahrain GP's circuit, which is in the town of
+    Sakhir. 'Sakhir Grand Prix' stayed ambiguous forever and the agent never got results.
+    Mirrored here: a 'Spielberg Grand Prix' at the Austrian GP's circuit in Spielberg."""
+    from apex_core.infrastructure.database.models import F1Session, Meeting
+
+    austrian = db.get(F1Session, austria(db)).meeting
+    provenance = {
+        k: getattr(austrian, k) for k in ("source_provider_id", "license_class", "quality_status")
+    }
+    styrian = Meeting(
+        season_id=austrian.season_id,
+        round=99,
+        slug="2099-spielberg-grand-prix",
+        name="Spielberg Grand Prix",
+        circuit_id=austrian.circuit_id,
+        format=austrian.format,
+        **provenance,
+    )
+    db.add(styrian)
+    db.flush()
+    db.add(
+        F1Session(meeting_id=styrian.id, type="race", name="Race", status="completed", **provenance)
+    )
+    db.flush()
+
+    def label(name):
+        return run(db, "find_session", year=2099, grand_prix=name).data.get("label")
+
+    assert label("Austria") == "2099 Austrian Grand Prix, race"  # name, not country
+    assert label("Spielberg Grand Prix") == "2099 Spielberg Grand Prix, race"
+    assert label("99") == "2099 Spielberg Grand Prix, race"
+    shared = run(db, "find_session", year=2099, grand_prix="Red Bull Ring")
+    assert {c["grand_prix"] for c in shared.data["candidates"]} == {
+        "Austrian Grand Prix",
+        "Spielberg Grand Prix",
+    }
+    assert "round number" in shared.caveats[0]
+
+
 def test_ambiguous_and_unknown_names_help_the_model_recover(db):
     usa = run(db, "find_session", year=2099, grand_prix="USA")
     assert usa.data["ambiguous"] and len(usa.data["candidates"]) == 3  # Miami, Austin, Las Vegas

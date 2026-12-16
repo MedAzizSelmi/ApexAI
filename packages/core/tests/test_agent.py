@@ -41,6 +41,8 @@ def test_answer_grounded_in_tool_results(sessions):
     assert "apex_test2 (internal_derived)" in result.sources
     assert result.usage["prompt_tokens"] == 10 + 10 + 20
     assert result.models == ["scripted"]
+    assert [o["tool"] for o in result.observations] == ["find_session", "compare_stint_pace"]
+    assert "observations" not in result.as_dict()  # kept out of API responses
 
 
 def test_unsupported_figure_triggers_one_revision(sessions):
