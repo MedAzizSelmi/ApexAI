@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://localhost:6333"
     cors_origins: list[str] = ["http://localhost:3000"]
     llm_model: str | None = None
+    llm_fallback_model: str | None = None  # used when the main model is unavailable
     llm_api_key: SecretStr | None = None
 
 

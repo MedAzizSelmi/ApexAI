@@ -22,6 +22,10 @@ _RESULT_ENDPOINTS = {
 }
 
 
+def _parse_warnings(pages) -> list[str]:
+    return [warning for _, mrdata in pages for warning in mrdata.warnings]
+
+
 def _path(year: int, round_: int | None, endpoint: str) -> str:
     return f"{year}/{round_}/{endpoint}/" if round_ is not None else f"{year}/{endpoint}/"
 
@@ -47,7 +51,7 @@ class JolpicaAdapter:
             provider=PROVIDER,
             responses=[raw for raw, _ in pages],
             records=mapped.records,
-            warnings=mapped.warnings,
+            warnings=_parse_warnings(pages) + mapped.warnings,
         )
 
     def fetch_results(
@@ -59,7 +63,7 @@ class JolpicaAdapter:
             provider=PROVIDER,
             responses=[raw for raw, _ in pages],
             records=mapped.records,
-            warnings=mapped.warnings,
+            warnings=_parse_warnings(pages) + mapped.warnings,
         )
 
     def fetch_season(

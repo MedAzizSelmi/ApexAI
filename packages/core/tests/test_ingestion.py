@@ -178,6 +178,28 @@ def test_records_pointing_at_unknown_entities_are_skipped_with_warnings(db, batc
     assert any("unknown session" in w for w in report.warnings)
 
 
+def test_results_create_sessions_missing_from_the_schedule(db, load_fixture):
+    """Live 1994-2005: the schedule has no Qualifying entry, but qualifying results exist."""
+    batch = isolate(fake_jolpica_batch(load_fixture, schedule_omits=("Qualifying",)))
+    report = IngestionPipeline(db).ingest(batch)
+
+    assert not any("unknown session" in w for w in report.warnings)
+    assert report.counts["session_result"]["skipped"] == 0
+    quali = db.scalars(
+        select(F1Session)
+        .join(Meeting)
+        .where(Meeting.round == 13, Meeting.season.has(year=2099), F1Session.type == "qualifying")
+    ).one()
+    assert quali.scheduled_start_at is None
+    stored = db.scalar(
+        select(func.count())
+        .select_from(SessionResult)
+        .join(SessionEntry)
+        .where(SessionEntry.session_id == quali.id)
+    )
+    assert stored == 20
+
+
 # --------------------------------------------------------------------------- jobs
 
 

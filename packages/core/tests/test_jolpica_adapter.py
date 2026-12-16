@@ -95,3 +95,20 @@ def test_missing_envelope_is_a_provider_error():
     with pytest.raises(ProviderError, match="MRData"):
         client.fetch_pages("2023/races/")
     assert JMRData  # schema module importable for type checks
+
+
+def test_row_level_parse_warnings_reach_the_batch(load_fixture):
+    import httpx
+    from apex_core.infrastructure.providers.jolpica import JolpicaAdapter, JolpicaClient
+
+    server = FakeJolpica(load_fixture)
+    server.tables["2023/results/"][1][0]["Results"][2]["grid"] = "pit lane?"
+    client = JolpicaClient.create(
+        transport=httpx.MockTransport(server.handler), sleep=lambda s: None, clock=lambda: 0.0
+    )
+    batch = JolpicaAdapter(client).fetch_season(2023, now=AFTER_2023)
+    assert any("Results row 2" in w and "grid" in w for w in batch.warnings)
+    results = [
+        r for r in batch.of_type(SessionResultRecord) if r.session.external_id == "2023/9/race"
+    ]
+    assert len(results) == 19

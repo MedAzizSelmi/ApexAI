@@ -1,0 +1,150 @@
+"""Agent tools over real ingested data (Austria 2023 fixtures, isolated as year 2099)."""
+
+import pytest
+from apex_core.infrastructure.database.models import Lap
+from apex_core.ingestion import IngestionPipeline
+from apex_core.intelligence.tools import TOOLS_BY_NAME
+from apex_core.intelligence.tools.f1 import _trend as compute_trend
+from apex_core.intelligence.tools.f1 import clean_laps_of
+from conftest import new_session
+from ingestion_helpers import isolate
+from jolpica_helpers import fake_jolpica_batch
+from openf1_helpers import fake_openf1_batch
+
+
+@pytest.fixture
+def db(connection, load_fixture):
+    for batch in (isolate(fake_jolpica_batch(load_fixture)), isolate(fake_openf1_batch())):
+        with new_session(connection) as setup:
+            IngestionPipeline(setup).ingest(batch)
+            setup.commit()
+    session = new_session(connection)
+    yield session
+    session.close()
+
+
+def run(db, name, **arguments):
+    result, _ = TOOLS_BY_NAME[name].call(db, arguments)
+    return result
+
+
+def austria(db, session="race") -> int:
+    return run(db, "find_session", year=2099, grand_prix="Austria", session=session).data[
+        "session_id"
+    ]
+
+
+# --------------------------------------------------------------------------- find_session
+
+
+def test_find_session_by_country_circuit_town_or_round(db):
+    by_country = run(db, "find_session", year=2099, grand_prix="Austria")
+    assert by_country.error is None
+    data = by_country.data
+    assert data["label"] == "2099 Austrian Grand Prix, race"
+    assert data["data_coverage"]["results"]["status"] == "available"
+    assert data["data_coverage"]["laps"]["status"] == "partial"  # the fixture's rejected lap 0
+    for alias in ("Austrian GP", "Spielberg", "red bull ring", "9"):
+        assert (
+            run(db, "find_session", year=2099, grand_prix=alias).data["session_id"]
+            == data["session_id"]
+        )
+
+
+def test_ambiguous_and_unknown_names_help_the_model_recover(db):
+    usa = run(db, "find_session", year=2099, grand_prix="USA")
+    assert usa.data["ambiguous"] and len(usa.data["candidates"]) == 3  # Miami, Austin, Las Vegas
+    unknown = run(db, "find_session", year=2099, grand_prix="Narnia")
+    assert "No 2099 meeting matches 'Narnia'" in unknown.error and "Monaco" in unknown.error
+    assert (
+        "No data stored for 2098" in run(db, "find_session", year=2098, grand_prix="Monaco").error
+    )
+    assert "invalid arguments" in run(db, "find_session", year=1900, grand_prix="Monaco").error
+
+
+def test_missing_session_type_is_explained(db):
+    result = run(db, "find_session", year=2099, grand_prix="Monaco", session="sprint")
+    assert "has no sprint session" in result.error
+
+
+# --------------------------------------------------------------------------- results
+
+
+def test_race_results_with_sources(db):
+    result = run(db, "get_session_results", session_id=austria(db), limit=3)
+    rows = result.data["results"]
+    assert [r["code"] for r in rows] == ["VER", "LEC", "PER"]
+    assert rows[0]["gap_to_winner_s"] == 0.0 and rows[1]["gap_to_winner_s"] > 0
+    assert rows[0]["points"] >= 25
+    assert result.sources == ["apex_test (internal_derived)"]
+
+
+def test_qualifying_results_have_segment_times(db):
+    sid = run(db, "find_session", year=2099, grand_prix="Netherlands", session="qualifying").data[
+        "session_id"
+    ]
+    pole = run(db, "get_session_results", session_id=sid, limit=1).data["results"][0]
+    assert (pole["code"], pole["q3_s"]) == ("VER", 70.567)
+
+
+# --------------------------------------------------------------------------- stint pace
+
+
+def test_stint_pace_excludes_pit_laps_and_computes_a_trend(db):
+    result = run(db, "compare_stint_pace", session_id=austria(db), drivers=["VER", "Leclerc"])
+    drivers = {d["code"]: d for d in result.data["drivers"]}
+
+    (ver,) = drivers["VER"]["stints"]
+    assert ver["compound"] == "medium" and ver["clean_laps"] == 4  # lap 1 has no time
+    assert ver["mean_s"] == 69.675
+    assert ver["representative"] is False  # 4 clean laps: indicative only, no trend
+    assert ver["trend_s_per_lap"] is None
+
+    soft, hard = drivers["LEC"]["stints"]
+    assert (soft["compound"], hard["compound"]) == ("soft", "hard")
+    assert soft["clean_laps"] == 1 and soft["trend_s_per_lap"] is None  # in-lap 3 excluded
+    assert hard["clean_laps"] == 1  # out-lap 4 excluded
+
+    assert any("NOT fuel-corrected" in c for c in result.caveats)
+    assert any("contradictory" in c for c in result.caveats)  # the fixture's rejected stint
+    assert "apex_test2 (internal_derived)" in result.sources
+
+
+def _laps(*seconds):
+    return [Lap(lap_number=i, lap_time_ms=round(s * 1000)) for i, s in enumerate(seconds, 1)]
+
+
+def test_clean_laps_survive_a_stint_run_mostly_behind_the_safety_car():
+    """Live Australia 2025: median 133.9 s, best 82.2 s. The median rule kept every lap."""
+    stint = _laps(133.9, 134.2, 135.0, 133.1, 82.2, 83.0, 84.9, 136.4)
+    clean = clean_laps_of(stint)
+    assert [lap.lap_time_ms for lap in clean] == [82_200, 83_000, 84_900]
+
+
+def test_trend_uses_only_clean_laps():
+    assert compute_trend([(1, 90_000), (2, 90_100), (3, 90_200), (4, 90_300)]) == 0.1
+
+
+def test_unknown_drivers_are_reported(db):
+    partial = run(db, "compare_stint_pace", session_id=austria(db), drivers=["VER", "Senna"])
+    assert len(partial.data["drivers"]) == 1
+    assert any("No driver 'Senna'" in c for c in partial.caveats)
+    none = run(db, "compare_stint_pace", session_id=austria(db), drivers=["Senna"])
+    assert "None of the requested drivers" in none.error
+
+
+def test_no_lap_data_is_an_explicit_error(db):
+    sid = run(db, "find_session", year=2099, grand_prix="Netherlands", session="qualifying").data[
+        "session_id"
+    ]
+    assert (
+        "No lap timing stored"
+        in run(db, "compare_stint_pace", session_id=sid, drivers=["VER"]).error
+    )
+
+
+def test_coverage_explains_itself(db):
+    result = run(db, "get_data_coverage", session_id=austria(db))
+    assert result.data["datasets"]["stints"]["status"] == "partial"
+    assert "contradictory" in result.data["meaning"]["partial"]
+    assert "No session with id" in run(db, "get_data_coverage", session_id=10**12).error

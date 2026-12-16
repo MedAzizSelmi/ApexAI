@@ -27,13 +27,18 @@ RESULT_KEYS = ("Results", "QualifyingResults", "SprintResults")
 
 
 class FakeJolpica:
-    def __init__(self, load_fixture, server_limit: int = 7) -> None:
+    def __init__(self, load_fixture, server_limit: int = 7, schedule_omits=()) -> None:
         def races(name):
             return load_fixture(f"jolpica/{name}")["MRData"]["RaceTable"]["Races"]
 
+        schedule = races("races_2023.json")
+        for race in schedule:  # e.g. ("Qualifying",): look like a pre-2006 schedule
+            for key in schedule_omits:
+                race.pop(key, None)
+
         sprint_round_4 = [r for r in races("sprint_2023_page1.json") if r["round"] == "4"]
         self.tables = {
-            "2023/races/": (None, races("races_2023.json")),
+            "2023/races/": (None, schedule),
             "2023/results/": ("Results", races("results_2023_r9.json")),
             "2023/qualifying/": ("QualifyingResults", races("qualifying_2023_r13.json")),
             "2023/sprint/": ("SprintResults", sprint_round_4),
@@ -70,11 +75,11 @@ class FakeJolpica:
         return httpx.Response(200, json=body)
 
 
-def fake_jolpica_batch(load_fixture, year: int = 2023):
+def fake_jolpica_batch(load_fixture, year: int = 2023, schedule_omits=()):
     """A full AdapterBatch produced by the real adapter against the fake server."""
     from apex_core.infrastructure.providers.jolpica import JolpicaAdapter, JolpicaClient
 
-    server = FakeJolpica(load_fixture)
+    server = FakeJolpica(load_fixture, schedule_omits=schedule_omits)
     client = JolpicaClient.create(
         transport=httpx.MockTransport(server.handler), sleep=lambda s: None, clock=lambda: 0.0
     )

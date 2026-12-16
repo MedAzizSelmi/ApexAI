@@ -421,6 +421,22 @@ def map_results(races: list[tuple[JRace, RawResponse]], session_type: SessionTyp
             SessionType.QUALIFYING: race.qualifying_results,
         }[session_type]
 
+        if rows:
+            # Older schedules (before 2006) list only the race, yet qualifying results
+            # exist from 1994. Results prove the session happened, so emit it here too.
+            # When the schedule also lists it, deduplicate() keeps the schedule's
+            # version (it comes first and carries the start time).
+            out.records.append(
+                SessionRecord(
+                    provenance=prov,
+                    source=session,
+                    meeting=meeting_ref(race.season, race.round),
+                    type=session_type,
+                    name=_SESSION_NAMES[session_type],
+                    status=SessionStatus.COMPLETED,
+                )
+            )
+
         winner_ms = next(
             (
                 r.time.millis

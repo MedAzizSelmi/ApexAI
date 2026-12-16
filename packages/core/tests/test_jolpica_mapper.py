@@ -232,6 +232,32 @@ def test_qualifying_segment_times(load_fixture):
     assert all(r.q1_ms is not None for r in results if r.position <= 15)
 
 
+def test_results_declare_their_session(load_fixture):
+    """Pre-2006 schedules list only the race; the session must come from the results."""
+    races = merge_races(pages_from(load_fixture("jolpica/qualifying_2023_r13.json")))
+    (session,) = of_type(map_results(races, SessionType.QUALIFYING).records, SessionRecord)
+    assert session.type is SessionType.QUALIFYING and session.name == "Qualifying"
+    assert session.status is SessionStatus.COMPLETED
+    assert session.meeting.external_id.endswith("13")
+
+
+def test_schedule_session_wins_over_the_one_from_results(load_fixture):
+    schedule = map_schedule(
+        merge_races(pages_from(load_fixture("jolpica/races_2023.json"))), now=AFTER_2023
+    )
+    quali = map_results(
+        merge_races(pages_from(load_fixture("jolpica/qualifying_2023_r13.json"))),
+        SessionType.QUALIFYING,
+    )
+    merged = deduplicate(schedule.records + quali.records)
+    (session,) = [
+        r
+        for r in of_type(merged, SessionRecord)
+        if r.type is SessionType.QUALIFYING and r.meeting.external_id.endswith("13")
+    ]
+    assert session.scheduled_start_at is not None  # the schedule's richer version
+
+
 def test_deduplicate_keeps_one_record_per_entity(austria_race):
     once = deduplicate(austria_race.records)
     twice = deduplicate(austria_race.records + austria_race.records)
@@ -314,3 +340,26 @@ def test_invalid_row_is_skipped_with_a_precise_warning(load_fixture):
     assert len(of_type(mapped.records, SessionEntryRecord)) == 19  # no orphan entry
     (warning,) = [w for w in mapped.warnings if "rejected" in w]
     assert "grid_position" in warning
+
+
+def test_none_text_is_a_missing_value(load_fixture):
+    """Live 1961-63 data: cars without a recorded number come as the text 'None'."""
+    payload = _austria_payload(load_fixture)
+    _rows(payload)[3]["number"] = "None"
+    pages = pages_from(payload)
+    assert pages[0][1].warnings == []
+    mapped = map_results(merge_races(pages), SessionType.RACE)
+    entries = {e.driver.external_id: e for e in of_type(mapped.records, SessionEntryRecord)}
+    driver = _rows(payload)[3]["Driver"]["driverId"]
+    assert entries[driver].car_number is None
+    assert len(entries) == 20
+
+
+def test_an_unparseable_row_is_dropped_not_the_season(load_fixture):
+    payload = _austria_payload(load_fixture)
+    _rows(payload)[5]["laps"] = "seventy-one"  # can't be a lap count
+    ((raw, mrdata),) = pages_from(payload)
+    assert len(mrdata.races[0].results) == 19
+    (warning,) = mrdata.warnings
+    assert "2023 round 9 Results row 5" in warning and "laps" in warning
+    assert "seventy-one" in warning
