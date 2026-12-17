@@ -65,6 +65,9 @@ def cmd_list(args: argparse.Namespace) -> None:
 
 
 def cmd_run(args: argparse.Namespace) -> None:
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+
     from apex_core.infrastructure.database.session import SessionLocal
     from apex_core.intelligence.agent import run_agent
     from apex_core.intelligence.llm import LLMNotConfiguredError, llm_from_settings
@@ -81,13 +84,28 @@ def cmd_run(args: argparse.Namespace) -> None:
     if not cases:
         sys.exit("No cases selected.")
 
+    # Fail before the first model call: a stopped database would otherwise spend quota
+    # on every case and error each one (live: Docker not started after a reboot).
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+    except OperationalError:
+        sys.exit(
+            "The database isn't reachable. Start it with `docker compose up -d` "
+            "(open Docker Desktop first if needed), then run again."
+        )
+
     config = _agent_config()
     try:
-        llm = llm_from_settings()
+        llm = llm_from_settings(use_fallback=args.allow_fallback)
     except LLMNotConfiguredError as exc:
         sys.exit(str(exc))
     previous = {r["id"]: r for r in previous_run["cases"]} if previous_run else None
-    print(f"Running {len(cases)} case(s) on {config['llm_model']} (config {config['fingerprint']})")
+    mode = "fallback allowed" if args.allow_fallback else "no fallback"
+    print(
+        f"Running {len(cases)} case(s) on {config['llm_model']} ({mode}, "
+        f"config {config['fingerprint']})"
+    )
     try:
         records, complete = run_suite(
             cases,
@@ -95,6 +113,7 @@ def cmd_run(args: argparse.Namespace) -> None:
             judge=llm if args.judge else None,
             pause=args.pause,
             previous=previous,
+            only_model=None if args.allow_fallback else config["llm_model"],
         )
     except LLMNotConfiguredError as exc:
         sys.exit(f"\n{exc}")
@@ -181,6 +200,11 @@ def main() -> None:
     )
     p_run.add_argument("--judge", action="store_true", help="also grade rubrics with the LLM")
     p_run.add_argument("--resume", help="continue an incomplete run file")
+    p_run.add_argument(
+        "--allow-fallback",
+        action="store_true",
+        help="let the fallback model answer (default off: a run must measure one model)",
+    )
     p_run.set_defaults(func=cmd_run)
 
     p_rescore = sub.add_parser("rescore", help="re-apply current checks to a saved run")

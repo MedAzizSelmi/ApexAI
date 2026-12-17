@@ -15,7 +15,11 @@ from apex_core.evaluation.runner import (
     run_suite,
     score_case,
 )
-from apex_core.intelligence.llm import LLMNotConfiguredError, LLMUnavailableError
+from apex_core.intelligence.llm import (
+    LLMNotConfiguredError,
+    LLMQuotaExceededError,
+    LLMUnavailableError,
+)
 from apex_core.intelligence.tools import TOOLS_BY_NAME
 from pydantic import ValidationError
 
@@ -202,7 +206,7 @@ def test_quota_exhaustion_stops_the_run_and_resume_finishes_it():
 
     sleeps = []
     records, complete = run_suite(
-        CASES, flaky, pause=4, sleep=sleeps.append, progress=lambda s: None
+        CASES, flaky, pause=4, sleep=sleeps.append, progress=lambda s: None, patience=0
     )
     assert not complete and [r["status"] for r in records] == ["passed", "error"]
     assert sleeps == [4]
@@ -213,6 +217,55 @@ def test_quota_exhaustion_stops_the_run_and_resume_finishes_it():
     )
     assert complete and [r["status"] for r in resumed] == ["passed"] * 3
     assert len(calls) == 2  # the first case was not asked again
+
+
+def test_an_overload_spike_is_waited_out():
+    calls = []
+
+    def spike(question):
+        calls.append(question)
+        if len(calls) in (2, 3):  # case 2 fails twice, then the provider recovers
+            raise LLMUnavailableError("503")
+        return agent_result("Norris won.")
+
+    sleeps = []
+    records, complete = run_suite(
+        CASES, spike, sleep=sleeps.append, progress=lambda s: None, cooldown=60
+    )
+    assert complete and all(r["status"] == "passed" for r in records)
+    assert sleeps == [60, 120]
+
+
+def test_a_used_up_quota_stops_at_once_without_waiting():
+    def quota(question):
+        raise LLMQuotaExceededError("Quota used up")
+
+    sleeps = []
+    records, complete = run_suite(CASES, quota, sleep=sleeps.append, progress=lambda s: None)
+    assert not complete and len(records) == 1 and sleeps == []
+
+
+def test_resume_redoes_answers_from_another_model():
+    """Live: 26 of 28 cases were answered by the lite fallback during an overload."""
+    first = agent_result("Norris won.")
+    lite = agent_result("Norris won.")
+    lite.models = ["gemini/lite"]
+    answers = iter([first, lite, lite])
+    records, _ = run_suite(CASES, lambda q: next(answers), progress=lambda s: None)
+    for record in records:
+        record["models"] = ["scripted"] if record["id"] == "c0" else ["gemini/lite"]
+
+    asked = []
+    previous = {r["id"]: r for r in records}
+    redone, complete = run_suite(
+        CASES,
+        lambda q: asked.append(q) or agent_result("Norris."),
+        previous=previous,
+        only_model="scripted",
+        progress=lambda s: None,
+    )
+    assert complete and len(asked) == 2  # c1 and c2 redone, c0 kept
+    assert all(r["models"] == ["scripted"] for r in redone)
 
 
 def test_a_crashing_case_doesnt_end_the_run_but_bad_config_does():

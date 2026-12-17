@@ -41,6 +41,21 @@ class LLMUnavailableError(RuntimeError):
     """Every configured model stayed unavailable (overloaded, rate-limited, unreachable)."""
 
 
+class LLMQuotaExceededError(LLMUnavailableError):
+    """The account's quota is used up (e.g. a free tier's daily limit): waiting minutes
+    won't help, so callers that wait out overloads should stop instead."""
+
+
+_QUOTA_MARKERS = ("exceeded your current quota", "resource_exhausted", "quota exceeded")
+
+
+def _is_quota(exc: Exception) -> bool:
+    """A 429 can mean 'too many requests this minute' or 'quota used up'; only the text
+    tells them apart. Live: Gemini says 'You exceeded your current quota'."""
+    text = str(exc).casefold()
+    return any(marker in text for marker in _QUOTA_MARKERS)
+
+
 def _transient_errors() -> tuple[type[Exception], ...]:
     import litellm
 
@@ -92,6 +107,7 @@ class LiteLLMClient:
         models = [self.model] + ([self.fallback_model] if self.fallback_model else [])
         last_error: Exception | None = None
         retired: list[str] = []
+        exhausted: list[str] = []
         for model in models:
             for attempt in range(self.retries + 1):
                 try:
@@ -105,6 +121,11 @@ class LiteLLMClient:
                     break
                 except transient as exc:
                     last_error = exc
+                    if _is_quota(exc):
+                        # Retrying in seconds can't restore a used-up quota.
+                        logger.warning("%s: quota exhausted; not retrying", model)
+                        exhausted.append(model)
+                        break
                     if attempt < self.retries:
                         delay = self.backoff_seconds * 2**attempt
                         logger.warning(
@@ -127,6 +148,11 @@ class LiteLLMClient:
         )
         if retired:
             reason += f" (not served by the provider: {', '.join(retired)})"
+        if exhausted and len(exhausted) + len(retired) == len(models):
+            raise LLMQuotaExceededError(
+                f"Quota used up for {', '.join(exhausted)}. Free tiers reset daily; "
+                "try again after the reset, or use a key with billing enabled."
+            )
         raise LLMUnavailableError(
             f"No model could answer ({', '.join(models)}). Last error: {reason}. "
             "This is usually temporary: try again shortly, or set LLM_FALLBACK_MODEL."
@@ -170,7 +196,8 @@ class LiteLLMClient:
         )
 
 
-def llm_from_settings() -> LiteLLMClient:
+def llm_from_settings(*, use_fallback: bool = True) -> LiteLLMClient:
+    """use_fallback=False for measurements: an answer from another model isn't comparable."""
     settings = get_settings()
     if not settings.llm_model:
         raise LLMNotConfiguredError(
@@ -178,5 +205,7 @@ def llm_from_settings() -> LiteLLMClient:
         )
     key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
     return LiteLLMClient(
-        settings.llm_model, key or None, fallback_model=settings.llm_fallback_model or None
+        settings.llm_model,
+        key or None,
+        fallback_model=(settings.llm_fallback_model or None) if use_fallback else None,
     )

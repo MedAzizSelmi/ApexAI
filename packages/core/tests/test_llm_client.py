@@ -7,6 +7,7 @@ import pytest
 from apex_core.intelligence.llm import (
     LiteLLMClient,
     LLMNotConfiguredError,
+    LLMQuotaExceededError,
     LLMUnavailableError,
 )
 
@@ -155,3 +156,20 @@ def test_down_main_and_retired_fallback_says_both(monkeypatch):
     llm, _ = client(fallback_model="gemini/backup")
     with pytest.raises(LLMUnavailableError, match="not served by the provider: gemini/backup"):
         llm.complete([], None)
+
+
+def test_a_used_up_quota_is_not_retried(monkeypatch):
+    """Live: '429 You exceeded your current quota' was retried and waited on for 6 min."""
+    calls = []
+
+    def quota(**kw):
+        calls.append(kw["model"])
+        raise litellm.RateLimitError(
+            "You exceeded your current quota, please check your plan", "gemini", kw["model"]
+        )
+
+    monkeypatch.setattr(litellm, "completion", quota)
+    llm, sleeps = client(fallback_model="gemini/backup")
+    with pytest.raises(LLMQuotaExceededError, match="Quota used up for gemini/main, gemini/backup"):
+        llm.complete([], None)
+    assert calls == ["gemini/main", "gemini/backup"] and sleeps == []

@@ -69,6 +69,11 @@ uv run python -m apex_core.evaluation rescore evals/runs/<file>.json   # current
 uv run python -m apex_core.evaluation explain evals/runs/<file>.json <case-id>   # where could each unsupported figure come from?
 ```
 
+- **One model per run.** Evaluation runs never use `LLM_FALLBACK_MODEL` (an overload once
+  had the lite fallback answer 26 of 28 cases, making the run incomparable). On an
+  overload the runner waits 60/120/180 s and retries; if the model is still down it saves
+  and stops. `--resume` redoes errored cases *and* cases answered by another model.
+  `--allow-fallback` restores the old behaviour for informal runs.
 - **Rate limits and quotas.** Cases run one at a time with a 4 s pause (`--pause`). If the
   provider stays unavailable (quota exhausted), the run stops, saves what it has, and
   `run --resume <file>` continues later without re-asking finished cases.

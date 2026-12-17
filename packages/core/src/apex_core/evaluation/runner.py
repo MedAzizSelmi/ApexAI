@@ -20,7 +20,12 @@ from apex_core.evaluation.cases import EvalCase
 from apex_core.evaluation.checks import run_checks
 from apex_core.evaluation.judge import judge_answer
 from apex_core.intelligence.grounding import evidence_values, verify
-from apex_core.intelligence.llm import LLMClient, LLMNotConfiguredError, LLMUnavailableError
+from apex_core.intelligence.llm import (
+    LLMClient,
+    LLMNotConfiguredError,
+    LLMQuotaExceededError,
+    LLMUnavailableError,
+)
 
 Ask = Callable[[str], Any]  # question -> AgentResult
 
@@ -72,6 +77,8 @@ def run_case(
         result = ask(case.question)
     except LLMNotConfiguredError:
         raise
+    except LLMQuotaExceededError as exc:
+        return record | {"status": "error", "error": str(exc)[:500], "quota": True}, True
     except LLMUnavailableError as exc:
         return record | {"status": "error", "error": str(exc)[:500]}, True
     except Exception as exc:  # one broken case must not end the run
@@ -102,14 +109,28 @@ def run_suite(
     judge: LLMClient | None = None,
     pause: float = 0.0,
     previous: dict[str, dict[str, Any]] | None = None,
+    only_model: str | None = None,
+    patience: int = 3,
+    cooldown: float = 60.0,
     sleep: Callable[[float], None] = time.sleep,
     progress: Callable[[str], None] = print,
 ) -> tuple[list[dict[str, Any]], bool]:
-    """Run every case not already completed in `previous`. Returns (records, complete)."""
+    """Run every case not already completed in `previous`. Returns (records, complete).
+
+    With only_model, a previous answer from any other model (a fallback) is redone, so a
+    resumed run ends up measured on one model.
+    """
     previous = previous or {}
     records: list[dict[str, Any]] = []
     stopped = False
-    todo = [c for c in cases if previous.get(c.id, {}).get("status") in (None, "error")]
+
+    def needs_run(case: EvalCase) -> bool:
+        record = previous.get(case.id)
+        if record is None or record.get("status") == "error":
+            return True
+        return only_model is not None and set(record.get("models") or []) != {only_model}
+
+    todo = [c for c in cases if needs_run(c)]
     done = 0
     for case in cases:
         if case not in todo or stopped:
@@ -120,14 +141,22 @@ def run_suite(
             sleep(pause)
         done += 1
         record, stopped = run_case(case, ask, judge)
+        # Overload spikes clear within minutes: wait (60 s, 120 s, ...) before giving up.
+        for attempt in range(1, patience + 1):
+            if not stopped or record.get("quota"):
+                break  # nothing to wait for when the quota itself is used up
+            progress(f"Provider unavailable; waiting {cooldown * attempt:.0f} s, then retry.")
+            sleep(cooldown * attempt)
+            record, stopped = run_case(case, ask, judge)
         records.append(record)
         mark = {"passed": "PASS", "failed": "FAIL", "error": "ERR "}[record["status"]]
         detail = "; ".join(record.get("failed_checks", [])) or record.get("error", "")
         progress(f"[{done}/{len(todo)}] {mark} {case.id}" + (f"  ({detail})" if detail else ""))
         if stopped:
             progress(
-                "Provider unavailable (overloaded or out of quota). "
-                "Saved; continue later with --resume."
+                "Quota used up: continue after it resets with --resume."
+                if record.get("quota")
+                else "Provider still unavailable. Saved; continue later with --resume."
             )
     complete = not stopped and all(c.id in {r["id"] for r in records} for c in cases)
     return records, complete
