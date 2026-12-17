@@ -28,7 +28,7 @@ class SessionResult(IdMixin, ProvenanceMixin, Base):
     laps_completed: Mapped[int | None]
     total_time_ms: Mapped[int | None]
     gap_to_leader_ms: Mapped[int | None]
-    points: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    points: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
     q1_ms: Mapped[int | None]
     q2_ms: Mapped[int | None]
     q3_ms: Mapped[int | None]
@@ -46,7 +46,7 @@ class DriverStanding(IdMixin, ProvenanceMixin, Base):
         ForeignKey("drivers.id", ondelete="RESTRICT"), index=True
     )
     position: Mapped[int | None]
-    points: Mapped[Decimal] = mapped_column(Numeric(6, 2))
+    points: Mapped[Decimal] = mapped_column(Numeric(8, 4))
     wins: Mapped[int] = mapped_column(server_default="0")
 
 
@@ -60,5 +60,5 @@ class ConstructorStanding(IdMixin, ProvenanceMixin, Base):
         ForeignKey("constructors.id", ondelete="RESTRICT"), index=True
     )
     position: Mapped[int | None]
-    points: Mapped[Decimal] = mapped_column(Numeric(6, 2))
+    points: Mapped[Decimal] = mapped_column(Numeric(8, 4))
     wins: Mapped[int] = mapped_column(server_default="0")

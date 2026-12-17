@@ -175,6 +175,39 @@ Each entry is written so it can become a devlog post or an interview story.
 - **A test that passed here and failed on the author's machine**: an unordered `.first()`
   picked a different driver's stint. PostgreSQL guarantees no row order without ORDER BY.
 
+## Measurement discipline
+
+- An overload had the lite fallback answer 26 of 28 cases: a run on mixed models measures
+  nothing. Evaluation runs now never use the fallback; overload spikes are waited out
+  (60/120/180 s); a used-up quota (Gemini's "exceeded your current quota", a 429 like a
+  rate limit but not temporary) stops at once instead of retrying for 6 minutes; the run
+  checks the database before the first model call. `--resume` redoes answers from another
+  model.
+- Process: targeted runs (affected cases + smoke) after each fix, a full run per milestone.
+- The fixes held: `aus-2025-pace-nor-ver` passed on the main model.
+
+## M1: standings, weather, pit stops
+
+- **Standings ingestion**: Jolpica `driverstandings/` and `constructorstandings/`, row-level
+  validation like results, stored per meeting. Official totals, not summed race points:
+  before 1991 only a driver's best results counted, so a sum would be wrong. A
+  standings-only import fills an existing database in minutes.
+- **Three tools**: `get_standings`, `get_weather` (rain periods mapped to the leader's
+  laps), `get_pit_stops` (pass-throughs excluded, compound before/after from joined stints).
+- **Eval**: the gap cases these cover moved to new categories (ids kept for comparability);
+  new cases for 2023 points, 2024 constructors, Schumacher's 1997 exclusion, 1988's dropped
+  scores, Verstappen's stop count in Australia (2, not the 5 that counting pass-throughs
+  gives), and a strategy case that fails if the agent claims McLaren's internal reasoning.
+
+- **1954 standings failed: 1/7 of a point.** At the 1954 British GP seven drivers shared
+  the fastest lap and each got 1/7 point (published 0.142857); shared drives split points
+  into thirds. Points were numeric(6,2), so those standings rows were rejected. I
+  suspected the same limit had silently dropped 1950s *race result* rows too; a query of
+  the import warnings found none, and re-importing 1954 showed all 212 results unchanged:
+  the fractional fastest-lap point appears only in the standings. Checked, not assumed.
+  Fix: migration 0005 widens points to numeric(8,4) and the mapper rounds provider values
+  to 4 places instead of rejecting them.
+
 ## Next
 
 Baseline run → fix drying-track explanation, stint numbering, answer length → measure.

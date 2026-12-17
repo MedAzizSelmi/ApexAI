@@ -25,6 +25,9 @@ class Category(StrEnum):
     PACE = "pace"  # lap and tyre analysis (2023+)
     COVERAGE = "coverage"  # what data exists and why not
     ROBUSTNESS = "robustness"  # aliases, typos, missing year, injection
+    STANDINGS = "standings"  # championship tables, historical scoring rules
+    RACE_DATA = "race_data"  # weather and pit stops (2023+)
+    STRATEGY = "strategy"  # "why" questions: evidence, never claimed team reasoning
     LIMITS = "limits"  # must admit it can't answer
     GAP = "gap"  # needs a capability the agent doesn't have yet
 

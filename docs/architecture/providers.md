@@ -92,3 +92,19 @@ uv run python -m apex_core.infrastructure.providers.openf1 2025 --round 1
 ```
 
 The test fixtures for OpenF1 are **synthetic**: they're built in the documented format, not recorded. Compare this command's output with the expected counts the first time you run it.
+
+## Standings (Jolpica)
+
+`fetch_standings(year, round)` reads `driverstandings/` and `constructorstandings/` (after
+the latest round by default) and maps them to `DriverStandingRecord` /
+`ConstructorStandingRecord`, stored as `driver_standings` / `constructor_standings` keyed by
+the meeting they follow. These are the **official** totals: before 1991 only a driver's
+best results counted, so summing race points would be wrong. A driver can have points
+but no position (Schumacher was excluded from the 1997 championship: `positionText` "D").
+Every season import includes standings; for a database imported earlier:
+
+```bash
+uv run python -m apex_core.ingestion standings 1950 --to 2026
+```
+
+Constructor standings start in 1958.

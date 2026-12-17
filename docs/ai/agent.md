@@ -95,3 +95,18 @@ as the provider sent it: joining is analysis, done in the tool, and reported in 
 A lap where at least half the field has a pit record without stationary time is a
 pass-through (e.g. behind the safety car), not a stop. OpenF1 records a stop on the new
 stint's first lap.
+
+## M1 tools: standings, weather, pit stops
+
+- `get_standings(year, kind, after_round, limit)`: official drivers' or constructors'
+  standings after the latest stored round (or a given one), with wins and points behind
+  the leader. Caveats for an unfinished season, excluded entries (Schumacher 1997) and
+  pre-1991 dropped scores. Needs no session, so the prompt no longer forces find_session.
+- `get_weather(session_id)`: air/track temperature and humidity (start, end, min, max),
+  wind, the share of samples with rain falling, and rain periods as lap ranges of the race
+  leader.
+- `get_pit_stops(session_id, drivers)`: real stops only (field pass-throughs excluded),
+  with pit-lane and stationary time and the compound before and after each stop.
+
+The prompt also gained a rule for "why" questions: explain from the evidence, never claim
+to know a team's internal reasoning.

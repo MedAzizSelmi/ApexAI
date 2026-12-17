@@ -2,6 +2,7 @@
 
 from collections import Counter
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 from apex_core.domain.f1.enums import (
@@ -363,3 +364,17 @@ def test_an_unparseable_row_is_dropped_not_the_season(load_fixture):
     (warning,) = mrdata.warnings
     assert "2023 round 9 Results row 5" in warning and "laps" in warning
     assert "seventy-one" in warning
+
+
+def test_fractional_1950s_points_are_kept_not_rejected(load_fixture):
+    """Live 1954: a fastest lap shared by seven drivers gave each 1/7 point (0.142857), and
+    shared drives split points into thirds. At 2 decimal places those rows were rejected,
+    silently dropping results and failing the 1954 standings import."""
+    payload = _austria_payload(load_fixture)
+    _rows(payload)[10]["points"] = "0.142857"
+    _rows(payload)[11]["points"] = "2.666667"
+    mapped = map_results(merge_races(pages_from(payload)), SessionType.RACE)
+    assert not [w for w in mapped.warnings if "rejected" in w]
+    results = of_type(mapped.records, SessionResultRecord)
+    assert len(results) == 20
+    assert {r.points for r in results} >= {Decimal("0.1429"), Decimal("2.6667")}

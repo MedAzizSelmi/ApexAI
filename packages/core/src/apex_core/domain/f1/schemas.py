@@ -180,6 +180,27 @@ class SessionResultRecord(ProvenancedRecord):
         return self
 
 
+# --------------------------------------------------------------------------- standings
+
+
+class DriverStandingRecord(ProvenancedRecord):
+    """Championship standing after a meeting (official totals, dropped scores included)."""
+
+    after_meeting: SourceRef
+    driver: SourceRef
+    position: int | None = Field(default=None, ge=1)  # None: excluded (e.g. 1997 Schumacher)
+    points: Points
+    wins: int = Field(default=0, ge=0)
+
+
+class ConstructorStandingRecord(ProvenancedRecord):
+    after_meeting: SourceRef
+    constructor: SourceRef
+    position: int | None = Field(default=None, ge=1)
+    points: Points
+    wins: int = Field(default=0, ge=0)
+
+
 # --------------------------------------------------------------------------- timing
 
 

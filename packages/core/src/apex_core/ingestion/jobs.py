@@ -105,6 +105,34 @@ def ingest_jolpica(
     )
 
 
+def ingest_jolpica_standings(
+    year: int,
+    *,
+    session_factory: Callable[[], Session] = SessionLocal,
+    client_factory: Callable[[], JolpicaClient] = JolpicaClient.create,
+) -> JobResult:
+    """Only the standings after the latest round of a season (2-3 requests).
+
+    For a database imported before standings existed. Needs the season's meetings,
+    drivers and constructors already stored (a normal season import).
+    """
+
+    def fetch() -> AdapterBatch:
+        client = client_factory()
+        try:
+            return JolpicaAdapter(client).fetch_standings(year)
+        finally:
+            client.close()
+
+    return run_ingestion(
+        "jolpica",
+        "jolpica.standings",
+        {"year": year},
+        fetch,
+        session_factory=session_factory,
+    )
+
+
 def ingest_openf1(
     year: int,
     round_: int | None = None,

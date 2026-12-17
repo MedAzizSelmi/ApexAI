@@ -122,6 +122,46 @@ class JRaceTable(_Raw):
     races: list[JRace] = Field(default_factory=list, alias="Races")
 
 
+Points = Annotated[Decimal, BeforeValidator(_blank_to_none)]
+
+
+class JDriverStanding(_Raw):
+    # position is absent when a driver was excluded (Schumacher 1997: positionText "D")
+    position: OptInt = None
+    position_text: OptStr = Field(default=None, alias="positionText")
+    points: Points
+    wins: OptInt = None
+    driver: JDriver = Field(alias="Driver")
+    constructors: list[JConstructor] = Field(default_factory=list, alias="Constructors")
+
+
+class JConstructorStanding(_Raw):
+    position: OptInt = None
+    position_text: OptStr = Field(default=None, alias="positionText")
+    points: Points
+    wins: OptInt = None
+    constructor: JConstructor = Field(alias="Constructor")
+
+
+class JStandingsList(_Raw):
+    season: int
+    round: int
+    driver_standings: list[JDriverStanding] = Field(default_factory=list, alias="DriverStandings")
+    constructor_standings: list[JConstructorStanding] = Field(
+        default_factory=list, alias="ConstructorStandings"
+    )
+
+
+class JStandingsTable(_Raw):
+    lists: list[JStandingsList] = Field(default_factory=list, alias="StandingsLists")
+
+
+_STANDING_MODELS: dict[str, type[BaseModel]] = {
+    "DriverStandings": JDriverStanding,
+    "ConstructorStandings": JConstructorStanding,
+}
+
+
 _ROW_MODELS: dict[str, type[BaseModel]] = {
     "Results": JResult,
     "QualifyingResults": JQualifyingResult,
@@ -146,7 +186,46 @@ class JMRData(_Raw):
     offset: int
     total: int
     race_table: JRaceTable | None = Field(default=None, alias="RaceTable")
+    standings_table: JStandingsTable | None = Field(default=None, alias="StandingsTable")
     warnings: list[str] = Field(default_factory=list, exclude=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _validate_standings_rows(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or not isinstance(data.get("StandingsTable"), dict):
+            return data
+        warnings = list(data.get("warnings") or [])
+        lists = []
+        for raw in data["StandingsTable"].get("StandingsLists") or []:
+            if not isinstance(raw, dict):
+                continue
+            where = f"{raw.get('season')} round {raw.get('round')} standings"
+            shell = {k: v for k, v in raw.items() if k not in _STANDING_MODELS}
+            for key, model in _STANDING_MODELS.items():
+                kept = []
+                for index, row in enumerate(raw.get(key) or []):
+                    try:
+                        kept.append(model.model_validate(row))
+                    except ValidationError as exc:
+                        who = None
+                        if isinstance(row, dict):
+                            who = (row.get("Driver") or {}).get("driverId") or (
+                                row.get("Constructor") or {}
+                            ).get("constructorId")
+                        warnings.append(
+                            f"{where} {key} row {index} ({who or 'unknown'}) "
+                            f"rejected ({_first_error(exc)})"
+                        )
+                shell[key] = kept
+            try:
+                lists.append(JStandingsList.model_validate(shell))
+            except ValidationError as exc:
+                warnings.append(f"{where}: rejected ({_first_error(exc)})")
+        return {
+            **data,
+            "StandingsTable": {**data["StandingsTable"], "StandingsLists": lists},
+            "warnings": warnings,
+        }
 
     @model_validator(mode="before")
     @classmethod
@@ -188,3 +267,7 @@ class JMRData(_Raw):
     @property
     def races(self) -> list[JRace]:
         return self.race_table.races if self.race_table else []
+
+    @property
+    def standings(self) -> list[JStandingsList]:
+        return self.standings_table.lists if self.standings_table else []

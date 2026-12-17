@@ -43,6 +43,16 @@ class FakeJolpica:
             "2023/qualifying/": ("QualifyingResults", races("qualifying_2023_r13.json")),
             "2023/sprint/": ("SprintResults", sprint_round_4),
         }
+        self.standings = {
+            "2023/driverstandings/": (
+                "DriverStandings",
+                load_fixture("jolpica/driverstandings_2023.json"),
+            ),
+            "2023/constructorstandings/": (
+                "ConstructorStandings",
+                load_fixture("jolpica/constructorstandings_2023.json"),
+            ),
+        }
         self.server_limit = server_limit
         self.requests: list[tuple[str, int, int]] = []
 
@@ -51,6 +61,8 @@ class FakeJolpica:
         limit = min(int(request.url.params["limit"]), self.server_limit)
         offset = int(request.url.params["offset"])
         self.requests.append((path, limit, offset))
+        if path in self.standings:
+            return self._standings_page(path, limit, offset)
         key, races = self.tables[path]
 
         if key is None:
@@ -73,6 +85,27 @@ class FakeJolpica:
             }
         }
         return httpx.Response(200, json=body)
+
+
+def _standings_page_impl(self, path, limit, offset):
+    """Row-based pagination, like the real server: one round's rows can span pages."""
+    key, payload = self.standings[path]
+    table = payload["MRData"]["StandingsTable"]
+    shell = {k: v for k, v in table["StandingsLists"][0].items() if k != key}
+    rows = table["StandingsLists"][0][key]
+    page = [shell | {key: rows[offset : offset + limit]}]
+    body = {
+        "MRData": {
+            "limit": str(limit),
+            "offset": str(offset),
+            "total": str(len(rows)),
+            "StandingsTable": {"season": "2023", "round": "9", "StandingsLists": page},
+        }
+    }
+    return httpx.Response(200, json=body)
+
+
+FakeJolpica._standings_page = _standings_page_impl
 
 
 def fake_jolpica_batch(load_fixture, year: int = 2023, schedule_omits=()):

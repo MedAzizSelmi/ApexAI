@@ -312,3 +312,80 @@ def test_coverage_explains_itself(db):
     assert result.data["datasets"]["stints"]["status"] == "partial"
     assert "contradictory" in result.data["meaning"]["partial"]
     assert "No session with id" in run(db, "get_data_coverage", session_id=10**12).error
+
+
+# --------------------------------------------------------------------------- standings (M1)
+
+
+def test_standings_after_the_latest_round(db):
+    result = run(db, "get_standings", year=2099)
+    data = result.data
+    assert data["after_round"] == 9 and data["after"] == "2099 Austrian Grand Prix"
+    assert data["final"] is False
+    leader = data["standings"][0]
+    assert (leader["code"], leader["points"], leader["wins"]) == ("VER", 229.0, 7)
+    assert leader["team"] is not None
+    perez = next(r for r in data["standings"] if r["code"] == "PER")
+    assert perez["points_behind_leader"] == 81.0
+    assert any("after round 9 of 22" in c for c in result.caveats)
+    # Russell excluded in the fixture (no position, as Schumacher 1997): listed last
+    assert data["standings"][-1]["code"] == "RUS" and data["standings"][-1]["position"] is None
+    assert any("excluded" in c for c in result.caveats)
+
+
+def test_constructor_standings_and_missing_seasons(db):
+    teams = run(db, "get_standings", year=2099, kind="constructors").data["standings"]
+    assert [t["position"] for t in teams] == [1, 2, 3, 4]
+    assert "No drivers standings stored for 2098" in run(db, "get_standings", year=2098).error
+    old = run(db, "get_standings", year=1957, kind="constructors")
+    assert "started in 1958" in old.error
+    missing_round = run(db, "get_standings", year=2099, after_round=5)
+    assert "stored after round(s): 9" in missing_round.error
+
+
+# --------------------------------------------------------------------------- weather (M1)
+
+
+def test_weather_summary_for_a_dry_race(db):
+    data = run(db, "get_weather", session_id=austria(db)).data
+    assert data["samples"] == 3
+    assert data["track_temp_c"] == {"start": 42.4, "end": 42.5, "min": 42.4, "max": 42.6}
+    assert data["rain_in_share_of_samples"] == 0.0 and data["rain_periods"] == []
+
+
+def test_rain_periods_are_found_and_timed(db):
+    from apex_core.infrastructure.database.models import WeatherSample
+
+    samples = db.scalars(
+        select(WeatherSample)
+        .where(WeatherSample.session_id == austria(db))
+        .order_by(WeatherSample.sampled_at)
+    ).all()
+    samples[1].rainfall = samples[2].rainfall = True
+    db.flush()
+    data = run(db, "get_weather", session_id=austria(db)).data
+    assert data["rain_in_share_of_samples"] == 0.67
+    (period,) = data["rain_periods"]
+    assert period["minutes"] == 1.0
+
+
+def test_a_session_without_weather_samples_says_so(db):
+    quali = run(db, "get_weather", session_id=austria(db, session="qualifying"))
+    assert "No weather data stored" in quali.error
+
+
+# --------------------------------------------------------------------------- pit stops (M1)
+
+
+def test_pit_stops_with_compounds_before_and_after(db):
+    result = run(db, "get_pit_stops", session_id=austria(db))
+    (stop,) = result.data["stops"]
+    assert (stop["code"], stop["lap"], stop["pit_lane_s"]) == ("LEC", 3, 21.874)
+    assert stop["stationary_s"] is None
+    assert (stop["from_compound"], stop["to_compound"]) == ("soft", "hard")
+    assert result.data["stops_per_driver"] == {"LEC": 1}
+    assert result.data["fastest_stationary"] is None  # no stationary time recorded
+    assert (
+        "No pit stops for VER"
+        in run(db, "get_pit_stops", session_id=austria(db), drivers=["VER"]).error
+    )

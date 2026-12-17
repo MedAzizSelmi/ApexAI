@@ -12,6 +12,8 @@ import pytest
 from apex_core.domain.f1.enums import CoverageStatus, Dataset, RunStatus
 from apex_core.domain.f1.schemas import SessionResultRecord
 from apex_core.infrastructure.database.models import (
+    Driver,
+    DriverStanding,
     ExternalId,
     F1Session,
     IngestionRun,
@@ -119,6 +121,35 @@ def test_results_coverage_is_recorded(db, batch):
         ("race", CoverageStatus.AVAILABLE, 20),
         ("sprint", CoverageStatus.AVAILABLE, 20),
     ]
+
+
+def test_standings_are_stored_after_their_round(db, batch):
+    report = IngestionPipeline(db).ingest(batch)
+    assert report.counts["driver_standing"]["created"] == 8
+    assert report.counts["constructor_standing"]["created"] == 4
+    rows = db.execute(
+        select(Driver.family_name, DriverStanding.position, DriverStanding.points, Meeting.round)
+        .join(Driver, DriverStanding.driver_id == Driver.id)
+        .join(Meeting, DriverStanding.after_meeting_id == Meeting.id)
+        .where(DriverStanding.source_provider_id == provider_id(db))
+        .order_by(DriverStanding.points.desc())
+    ).all()
+    assert rows[0] == ("Verstappen", 1, Decimal("229"), 9)
+    assert ("Russell", None, Decimal("65"), 9) in rows  # excluded, points kept
+
+
+def test_fractional_points_are_stored_exactly(db, batch):
+    """numeric(8,4): 1/7 of a point (1954) survives the round trip as 0.1429."""
+    records = list(batch.records)
+    index = next(i for i, r in enumerate(records) if isinstance(r, SessionResultRecord))
+    records[index] = records[index].model_copy(update={"points": Decimal("0.1429")})
+    IngestionPipeline(db).ingest(
+        AdapterBatch(provider=batch.provider, responses=batch.responses, records=records)
+    )
+    stored = db.scalars(
+        select(SessionResult.points).where(SessionResult.source_provider_id == provider_id(db))
+    ).all()
+    assert Decimal("0.1429") in stored
 
 
 # --------------------------------------------------------------------------- idempotency

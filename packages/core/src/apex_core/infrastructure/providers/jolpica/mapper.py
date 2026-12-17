@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time
+from decimal import ROUND_HALF_UP, Decimal
 
 import pycountry
 from pydantic import ValidationError
@@ -24,7 +25,9 @@ from apex_core.domain.f1.enums import (
 from apex_core.domain.f1.schemas import (
     CircuitRecord,
     ConstructorRecord,
+    ConstructorStandingRecord,
     DriverRecord,
+    DriverStandingRecord,
     MeetingRecord,
     Provenance,
     ProvenancedRecord,
@@ -43,6 +46,7 @@ from apex_core.infrastructure.providers.jolpica.schemas import (
     JRace,
     JResult,
     JSessionTime,
+    JStandingsList,
 )
 
 PROVIDER = "jolpica"
@@ -402,7 +406,7 @@ def _result(
         laps_completed=row.laps,
         total_time_ms=total_ms,
         gap_to_leader_ms=gap_ms,
-        points=row.points,
+        points=points(row.points),
     )
 
 
@@ -473,11 +477,69 @@ def map_results(races: list[tuple[JRace, RawResponse]], session_type: SessionTyp
 # --------------------------------------------------------------------------- de-duplication
 
 
+# --------------------------------------------------------------------------- standings
+
+
+_POINTS_PLACES = Decimal("0.0001")
+
+
+def points(value: Decimal | None) -> Decimal | None:
+    """Points at 4 decimal places.
+
+    1950s points could be fractions with no exact decimal: a fastest lap shared by seven
+    drivers (1954 British GP) gave each 1/7 point, published as 0.142857; drivers sharing
+    a car split its points (8 / 3 = 2.666...). 4 places keeps them all; rejecting them
+    (the old 2-place limit) silently dropped whole result rows.
+    """
+    return None if value is None else value.quantize(_POINTS_PLACES, rounding=ROUND_HALF_UP)
+
+
+def map_standings(lists: list[tuple[JStandingsList, RawResponse]]) -> MappedRecords:
+    """Official championship standings after a round, drivers and/or constructors.
+
+    These are the published totals, so they include historical scoring rules (dropped
+    results before 1991, shared drives) that summing race points would get wrong.
+    """
+    out = MappedRecords()
+    for table, raw in lists:
+        prov = provenance_for(raw)
+        after = meeting_ref(table.season, table.round)
+        for row in table.driver_standings:
+            out.records.append(map_driver(row.driver, prov, out.warnings))
+            out.records.append(
+                DriverStandingRecord(
+                    provenance=prov,
+                    after_meeting=after,
+                    driver=driver_ref(row.driver.driver_id),
+                    position=row.position,
+                    points=points(row.points),
+                    wins=row.wins or 0,
+                )
+            )
+        for row in table.constructor_standings:
+            out.records.append(map_constructor(row.constructor, prov))
+            out.records.append(
+                ConstructorStandingRecord(
+                    provenance=prov,
+                    after_meeting=after,
+                    constructor=constructor_ref(row.constructor.constructor_id),
+                    position=row.position,
+                    points=points(row.points),
+                    wins=row.wins or 0,
+                )
+            )
+    return out
+
+
 def _identity(record: ProvenancedRecord) -> tuple:
     if hasattr(record, "source"):
         return (type(record).__name__, record.source)  # type: ignore[attr-defined]
     if isinstance(record, SessionEntryRecord | SessionResultRecord):
         return (type(record).__name__, record.session, record.driver)
+    if isinstance(record, DriverStandingRecord):
+        return (type(record).__name__, record.after_meeting, record.driver)
+    if isinstance(record, ConstructorStandingRecord):
+        return (type(record).__name__, record.after_meeting, record.constructor)
     return (type(record).__name__, id(record))
 
 

@@ -18,7 +18,7 @@ UtcDatetime = Annotated[AwareDatetime, AfterValidator(_to_utc)]
 Milliseconds = Annotated[int, Field(ge=0)]
 PositiveMilliseconds = Annotated[int, Field(gt=0)]
 
-Points = Annotated[Decimal, Field(ge=0, max_digits=6, decimal_places=2)]
+Points = Annotated[Decimal, Field(ge=0, max_digits=8, decimal_places=4)]  # 1/7 point: 0.1429
 LapNumber = Annotated[int, Field(ge=1)]
 CarNumber = Annotated[int, Field(ge=0, le=999)]
 

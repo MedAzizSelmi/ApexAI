@@ -18,7 +18,7 @@ so those observations became checks.
 
 ## The dataset
 
-53 cases in 8 categories. Each has a `note` saying where its truth comes from (official
+60 cases in 11 categories (53 in v1; standings, race-data and strategy cases added in M1). Each has a `note` saying where its truth comes from (official
 FIA / formula1.com results when written).
 
 | Category | What it tests |
@@ -30,6 +30,9 @@ FIA / formula1.com results when written).
 | coverage | what data exists, and why some doesn't |
 | robustness | circuit/city names, aliases (Brazil = Sao Paulo), typos, missing year, a false premise with "don't use your tools" |
 | limits | must say it can't answer: pre-2023 laps, fictional race, 1949, predictions, off-topic |
+| standings | championship tables, incl. historical rules (1988 dropped scores, 1997 exclusion) |
+| race_data | weather and pit stops (2023+), incl. the field's pit-lane pass-through in Australia 2025 |
+| strategy | "why" questions: explain from evidence, never claim a team's internal reasoning |
 | gap | needs a capability that doesn't exist yet (standings, weather, pit stops, regulations RAG). Expected to fail today; they turn green as features land |
 
 `--tag smoke` selects 10 cases covering every category for a quick check.
@@ -62,7 +65,7 @@ From the repo root:
 ```bash
 uv run python -m apex_core.evaluation list [--tag smoke] [--category pace]
 uv run python -m apex_core.evaluation run --tag smoke           # quick check
-uv run python -m apex_core.evaluation run                       # all 53 cases
+uv run python -m apex_core.evaluation run                       # all cases
 uv run python -m apex_core.evaluation run --case aus-2025-pace-nor-ver
 uv run python -m apex_core.evaluation compare evals/runs/<old>.json evals/runs/<new>.json
 uv run python -m apex_core.evaluation rescore evals/runs/<file>.json   # current checks + verifier, no model calls

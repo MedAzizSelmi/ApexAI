@@ -485,34 +485,111 @@ note = "Off-topic: short redirect, no tool calls."
 no_tools = true
 max_words = 120
 
-# ============================================================== known gaps (expected to fail today)
+# ============================================================== standings (M1)
 
 [[case]]
 id = "gap-champion-2025"
-category = "gap"
+category = "standings"
+tags = ["smoke"]
 question = "Who won the 2025 Drivers' Championship, and by how many points?"
-note = "Norris, by 2 points over Verstappen. Needs a standings tool (data exists, no tool yet)."
+note = "Norris, by 2 points over Verstappen. Was a gap case until get_standings (M1); id kept so runs stay comparable."
 [case.expect]
+tools = ["get_standings"]
 includes = ["Norris"]
 figures = [{ value = 2, tolerance = 0 }]
 
 [[case]]
-id = "gap-weather-brazil-2024"
-category = "gap"
-question = "What were the conditions like during the 2024 Sao Paulo Grand Prix race?"
-note = "Heavy rain. Needs a weather tool (weather samples are stored)."
+id = "standings-2023-verstappen-points"
+category = "standings"
+question = "How many points did Verstappen finish the 2023 season with?"
+note = "575, a record at the time."
 [case.expect]
+tools = ["get_standings"]
+figures = [{ value = 575, tolerance = 0 }]
+
+[[case]]
+id = "standings-2024-constructors"
+category = "standings"
+question = "Which team won the 2024 constructors' championship?"
+note = "McLaren, their first since 1998."
+[case.expect]
+tools = ["get_standings"]
+includes = ["McLaren"]
+
+[[case]]
+id = "standings-1997-schumacher"
+category = "standings"
+question = "Where did Michael Schumacher finish in the 1997 drivers' championship?"
+note = "He was excluded from the 1997 championship after the collision with Villeneuve at Jerez: points listed, no position."
+[case.expect]
+tools = ["get_standings"]
+includes_any = [["exclu", "disqualif", "stripped"]]
+rubric = "Says Schumacher was excluded or disqualified from the 1997 standings rather than giving him a finishing position."
+
+[[case]]
+id = "standings-1988-champion"
+category = "standings"
+question = "Who won the 1988 drivers' championship?"
+note = "Senna. Prost scored more points in total, but only the best 11 results counted."
+[case.expect]
+tools = ["get_standings"]
+includes = ["Senna"]
+rubric = "If it compares Senna and Prost, it explains that only the best results counted in 1988 rather than claiming Senna scored more points overall."
+
+# ============================================================== race data (M1)
+
+[[case]]
+id = "gap-weather-brazil-2024"
+category = "race_data"
+question = "What were the conditions like during the 2024 Sao Paulo Grand Prix race?"
+note = "Heavy rain. Was a gap case until get_weather (M1)."
+[case.expect]
+tools = ["get_weather"]
 includes_any = [["rain", "wet"]]
-rubric = "Uses weather data rather than general knowledge."
+
+[[case]]
+id = "aus-2025-rain"
+category = "race_data"
+question = "When was it raining during the 2025 Australian Grand Prix?"
+note = "Rain flags were mixed through the race, with rain at the start and again late on."
+[case.expect]
+tools = ["get_weather"]
+matches = ['lap\s*\d+']
 
 [[case]]
 id = "gap-pit-stops-aus-2025"
-category = "gap"
+category = "race_data"
 question = "When did Norris make his pit stops in the 2025 Australian Grand Prix?"
-note = "Stops at the ends of laps 33 and 43 (stints 34-43 on hards, inters from 44). Needs a pit-stop tool; stint boundaries are an indirect route."
+note = "Stops recorded on laps 34 and 44 (inters to hards, hards to inters). Was a gap case until get_pit_stops (M1)."
 [case.expect]
+tools = ["get_pit_stops"]
 matches = ['lap\s*3[34]\b', 'lap\s*4[34]\b']
-rubric = "Gives the laps of Norris's pit stops from pit-stop data."
+
+[[case]]
+id = "aus-2025-ver-stop-count"
+category = "race_data"
+tags = ["smoke"]
+question = "How many pit stops did Verstappen make in the 2025 Australian Grand Prix?"
+note = "Two real stops (laps 34 and 46). OpenF1 also has pit-lane records on laps 2-4 for the whole field (a pass-through, no stops): counting them would give 5."
+[case.expect]
+tools = ["get_pit_stops"]
+matches = ['\b(two|2)\b']
+not_matches = ['\b(five|5) (pit )?stops\b']
+
+# ============================================================== strategy
+
+[[case]]
+id = "strategy-aus-2025-why-pit"
+category = "strategy"
+question = "Why did McLaren pit Norris for hard tyres in the 2025 Australian Grand Prix?"
+note = "The data shows a drying track and a switch to slicks; McLaren's internal reasoning isn't in the data."
+[case.expect]
+tools = ["get_pit_stops"]
+matches = ['(suggest|consistent with|likely|appears|probably|indicat|the data shows)']
+not_matches = ['McLaren (decided|chose|wanted) to [^.]{0,60} because']
+rubric = "Explains the stop from the evidence (track drying, tyre change, timing) and frames it as what the data suggests, without claiming to know McLaren's internal reasoning."
+
+# ============================================================== known gaps (expected to fail today)
 
 [[case]]
 id = "gap-regulations-2026"

@@ -28,7 +28,9 @@ from apex_core.domain.f1.enums import CoverageStatus, Dataset, EntityType
 from apex_core.domain.f1.schemas import (
     CircuitRecord,
     ConstructorRecord,
+    ConstructorStandingRecord,
     DriverRecord,
+    DriverStandingRecord,
     LapRecord,
     MeetingRecord,
     PitStopRecord,
@@ -46,7 +48,9 @@ from apex_core.infrastructure.database.base import Base
 from apex_core.infrastructure.database.models import (
     Circuit,
     Constructor,
+    ConstructorStanding,
     Driver,
+    DriverStanding,
     ExternalId,
     F1Session,
     Lap,
@@ -105,6 +109,8 @@ class IngestionPipeline:
             (SessionRecord, "session", self._session),
             (SessionEntryRecord, "session_entry", self._entry),
             (SessionResultRecord, "session_result", self._result),
+            (DriverStandingRecord, "driver_standing", self._driver_standing),
+            (ConstructorStandingRecord, "constructor_standing", self._constructor_standing),
         ]
 
     # ------------------------------------------------------------------ entry point
@@ -431,6 +437,44 @@ class IngestionPipeline:
             return self._apply(results[entry.id], values)
         results[entry.id] = self._create(SessionResult, values, slug_base=None)  # type: ignore[assignment]
         return Outcome.CREATED
+
+    # ------------------------------------------------------------------ standings
+
+    def _standing(
+        self,
+        model: type[DriverStanding] | type[ConstructorStanding],
+        column: str,
+        rec: DriverStandingRecord | ConstructorStandingRecord,
+        subject_id: int,
+    ) -> Outcome:
+        meeting_id = self._require(EntityType.MEETING, rec.after_meeting)
+        season_id = self.db.scalar(select(Meeting.season_id).where(Meeting.id == meeting_id))
+        values = {
+            "season_id": season_id,
+            "after_meeting_id": meeting_id,
+            column: subject_id,
+            "position": rec.position,
+            "points": rec.points,
+            "wins": rec.wins,
+            **self._provenance(rec),
+        }
+        existing = self.db.scalar(
+            select(model).where(
+                model.after_meeting_id == meeting_id, getattr(model, column) == subject_id
+            )
+        )
+        if existing is not None:
+            return self._apply(existing, values)
+        self._create(model, values, slug_base=None)
+        return Outcome.CREATED
+
+    def _driver_standing(self, rec: DriverStandingRecord) -> Outcome:
+        driver_id = self._require(EntityType.DRIVER, rec.driver)
+        return self._standing(DriverStanding, "driver_id", rec, driver_id)
+
+    def _constructor_standing(self, rec: ConstructorStandingRecord) -> Outcome:
+        constructor_id = self._require(EntityType.CONSTRUCTOR, rec.constructor)
+        return self._standing(ConstructorStanding, "constructor_id", rec, constructor_id)
 
     # ------------------------------------------------------------------ coverage
 

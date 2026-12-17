@@ -10,6 +10,13 @@ the Jolpica adapter without network access.
 | `qualifying_2023_r13.json` | `qualifying/2023@13@qualifying.json` | 2023 Dutch GP qualifying |
 | `sprint_2023_page1.json` | `sprint/2023@sprint.json` | First page of 2023 sprint results (round 4 complete, round 9 split) |
 
+Synthetic (written for this project in the exact Ergast format, not recorded):
+
+| File | Contents |
+|---|---|
+| `driverstandings_2023.json` | Standings after round 9 using the drivers of `results_2023_r9.json`; includes an excluded driver with no position (`positionText` "D", as Schumacher 1997) and a malformed row (no points). Totals are illustrative, not the real 2023 figures. |
+| `constructorstandings_2023.json` | Constructor standings after round 9 (illustrative totals). |
+
 Notable real-world quirks these recordings contain (and the tests cover):
 
 - Sprint weekends label the Sprint Shootout as `SecondPractice` (legacy Ergast format).

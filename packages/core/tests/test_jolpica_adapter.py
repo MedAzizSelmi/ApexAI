@@ -11,7 +11,9 @@ import httpx
 import pytest
 from apex_core.domain.f1.enums import SessionType
 from apex_core.domain.f1.schemas import (
+    ConstructorStandingRecord,
     DriverRecord,
+    DriverStandingRecord,
     SessionEntryRecord,
     SessionRecord,
     SessionResultRecord,
@@ -37,10 +39,25 @@ def batch(server):
 
 
 def test_pagination_follows_every_page(server, batch):
-    expected = math.ceil(22 / 7) + 3 * math.ceil(20 / 7)
+    standings = math.ceil(9 / 7) + math.ceil(4 / 7)  # driver rows span 2 pages
+    expected = math.ceil(22 / 7) + 3 * math.ceil(20 / 7) + standings
     assert len(server.requests) == len(batch.responses) == expected
     offsets = [o for path, _, o in server.requests if path == "2023/results/"]
     assert offsets == [0, 7, 14]
+    assert [o for path, _, o in server.requests if path == "2023/driverstandings/"] == [0, 7]
+
+
+def test_standings_are_mapped_with_their_round_and_bad_rows_dropped(batch):
+    drivers = batch.of_type(DriverStandingRecord)
+    by_id = {r.driver.external_id: r for r in drivers}
+    assert len(drivers) == 8  # 9 rows, the one without points rejected
+    assert by_id["max_verstappen"].position == 1 and by_id["max_verstappen"].points == 229
+    assert by_id["max_verstappen"].after_meeting.external_id == "2023/9"
+    assert by_id["russell"].position is None  # excluded ("D"), still has points
+    assert "stroll" not in by_id
+    assert any("DriverStandings" in w and "(stroll) rejected" in w for w in batch.warnings)
+    constructors = batch.of_type(ConstructorStandingRecord)
+    assert [c.constructor.external_id for c in constructors][:2] == ["red_bull", "aston_martin"]
 
 
 def test_races_split_across_pages_are_complete(batch):
@@ -112,3 +129,22 @@ def test_row_level_parse_warnings_reach_the_batch(load_fixture):
         r for r in batch.of_type(SessionResultRecord) if r.session.external_id == "2023/9/race"
     ]
     assert len(results) == 19
+
+
+def test_standings_alone_need_only_the_standings_endpoints(server):
+    """The standings-only import (for databases filled before standings existed)."""
+    client = JolpicaClient.create(
+        transport=httpx.MockTransport(server.handler), sleep=lambda s: None, clock=lambda: 0.0
+    )
+    batch = JolpicaAdapter(client).fetch_standings(2023)
+    assert {path for path, _, _ in server.requests} == {
+        "2023/driverstandings/",
+        "2023/constructorstandings/",
+    }
+    kinds = {type(r).__name__ for r in batch.records}
+    assert kinds == {
+        "DriverRecord",
+        "ConstructorRecord",
+        "DriverStandingRecord",
+        "ConstructorStandingRecord",
+    }
