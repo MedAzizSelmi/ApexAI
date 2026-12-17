@@ -8,7 +8,7 @@ from datetime import timedelta
 from typing import Any
 
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from apex_core.domain.f1.enums import (
@@ -76,9 +76,10 @@ def merge_stint_fragments(
 
     Live Australia 2025: OpenF1 split the opening laps behind the safety car into one-lap
     "stints" 1, 2 and 3 on the same intermediates, so a 3-stint race showed 6 stints.
-    Adjacent spans on the same compound are one stint unless a pit stop separates them
-    (a stop on the in-lap, i.e. the last lap of the earlier span). Without pit data, a
-    span starting on fresh tyres (age 0) is treated as a real change.
+    Adjacent spans on the same compound are one stint unless a pit stop separates them.
+    OpenF1 records a stop on the new stint's first lap (Norris: stop lap 34, hards from
+    lap 34), so a stop on either side of the boundary counts. Without pit data, a span
+    starting on fresh tyres (age 0) is treated as a real change.
     """
     merged: list[StintSpan] = []
     for span in sorted(stints, key=lambda s: s.lap_start):
@@ -87,7 +88,7 @@ def merge_stint_fragments(
             prev is not None
             and span.compound == prev.compound
             and span.lap_start == prev.lap_end + 1
-            and not any(prev.lap_end <= lap < span.lap_start for lap in pit_laps)
+            and not any(prev.lap_end <= lap <= span.lap_start for lap in pit_laps)
             and (has_pit_data or span.tyre_age_at_start != 0)
         ):
             prev.lap_end = span.lap_end
@@ -95,6 +96,27 @@ def merge_stint_fragments(
         else:
             merged.append(StintSpan(**vars(span)))
     return merged
+
+
+FIELD_PASS_SHARE = 0.5
+
+
+def field_pass_laps(stops: list[tuple[int, int, int | None]], cars: int) -> set[int]:
+    """Laps on which the field drove through the pit lane without stopping.
+
+    stops: (entry_id, lap, stationary_ms). Live Australia 2025: all 17 running cars have a
+    ~13 s pit record with no stationary time on laps 2, 3 and 4 (consistent with the
+    field being sent through the pit lane under the safety car); nobody changed tyres.
+    A lap counts when at least half the cars have a record without stationary time.
+    No stationary time alone isn't enough: older data may lack it for real stops.
+    """
+    passes: dict[int, set[int]] = {}
+    for entry_id, lap, stationary_ms in stops:
+        if not stationary_ms:
+            passes.setdefault(lap, set()).add(entry_id)
+    return {
+        lap for lap, entries in passes.items() if cars and len(entries) / cars >= FIELD_PASS_SHARE
+    }
 
 
 def stint_conditions(compound: Compound, rain: list[bool]) -> str | None:
@@ -400,6 +422,23 @@ def compare_stint_pace(db: Session, params: StintPaceInput) -> ToolResult:
         "available",
         "partial",
     )
+    session_stops = db.execute(
+        select(PitStop.entry_id, PitStop.lap, PitStop.stationary_duration_ms)
+        .join(SessionEntry, PitStop.entry_id == SessionEntry.id)
+        .where(SessionEntry.session_id == params.session_id)
+    ).all()
+    running = db.scalar(
+        select(func.count(func.distinct(Lap.entry_id)))
+        .join(SessionEntry, Lap.entry_id == SessionEntry.id)
+        .where(SessionEntry.session_id == params.session_id)
+    )
+    pass_laps = field_pass_laps([tuple(row) for row in session_stops], running)
+    if pass_laps:
+        laps_text = ", ".join(str(lap) for lap in sorted(pass_laps))
+        caveats.append(
+            f"The field passed through the pit lane without stopping on lap(s) {laps_text} "
+            "(consistent with a safety-car period); those aren't counted as pit stops."
+        )
     weather = db.scalars(
         select(WeatherSample)
         .where(WeatherSample.session_id == params.session_id, WeatherSample.rainfall.is_not(None))
@@ -423,7 +462,11 @@ def compare_stint_pace(db: Session, params: StintPaceInput) -> ToolResult:
         }
         trusted = [s for s in stints if s.quality_status is QualityStatus.CONFIRMED]
         last_lap = max((lap.lap_number for lap in laps), default=0)
-        pit_laps = set(db.scalars(select(PitStop.lap).where(PitStop.entry_id == entry.id)))
+        pit_laps = {
+            lap
+            for entry_id, lap, stationary in session_stops
+            if entry_id == entry.id and not (lap in pass_laps and not stationary)
+        }
         spans = merge_stint_fragments(
             [
                 StintSpan(s.compound, s.lap_start, s.lap_end or last_lap, s.tyre_age_at_start)

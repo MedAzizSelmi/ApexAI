@@ -163,6 +163,15 @@ Each entry is written so it can become a devlog post or an interview story.
   that stint, so the tool said "changing", not "drying". The case now accepts "changing
   conditions" and its note says why. Loosening a check is legitimate only with evidence
   from the data, never to make a number go up.
+- **Second attempt: "Stint 5".** The drying explanation now passed, but the joining didn't
+  work: OpenF1 records pit entries for all 17 running cars on laps 2, 3 and 4 (~13 s in the
+  lane, no stationary time), consistent with the field being sent through the pit lane
+  behind the safety car. Nobody changed tyres, but my rule treated them as stops. A lap
+  where at least half the field has a record without stationary time is now a field
+  pass-through, not a stop (not "no stationary time" alone: older data may lack it for
+  real stops). Also an off-by-one: OpenF1 records a stop on the *new* stint's first lap
+  (34, 44, 46), not the old stint's last. Lesson: when a fix doesn't work, print the data
+  before changing the rule; the second guess was again wrong without it.
 - **A test that passed here and failed on the author's machine**: an unordered `.first()`
   picked a different driver's stint. PostgreSQL guarantees no row order without ORDER BY.
 

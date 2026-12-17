@@ -8,6 +8,7 @@ from apex_core.intelligence.tools import TOOLS_BY_NAME
 from apex_core.intelligence.tools.f1 import (
     StintSpan,
     clean_laps_of,
+    field_pass_laps,
     merge_stint_fragments,
     stint_conditions,
 )
@@ -213,7 +214,8 @@ def test_one_lap_fragments_of_one_stint_are_joined():
         _span("hard", 34, 43, 0),
         _span("intermediate", 44, 57, 0),
     ]
-    merged = merge_stint_fragments(provider, pit_laps={33, 43}, has_pit_data=True)
+    # OpenF1 records a stop on the new stint's first lap: 34 and 44, as live
+    merged = merge_stint_fragments(provider, pit_laps={34, 44}, has_pit_data=True)
     assert _shape(merged) == [
         ("intermediate", 1, 33, 4),
         ("hard", 34, 43, 1),
@@ -222,9 +224,34 @@ def test_one_lap_fragments_of_one_stint_are_joined():
     assert provider[0].lap_end == 1  # inputs are not modified
 
 
+def test_the_field_driving_through_the_pit_lane_is_not_a_stop():
+    """Live Australia 2025: all 17 cars, laps 2-4, ~13 s in the lane, no stationary time.
+    Taken as stops, they kept the opening fragments apart ('Stint 5' in a 3-stint race)."""
+    cars = list(range(1, 18))
+    stops = [(car, lap, None) for car in cars for lap in (2, 3, 4)]
+    stops += [(1, 34, 2700), (1, 44, 3100), (2, 34, 2700), (2, 46, 2500)]
+    assert field_pass_laps(stops, cars=17) == {2, 3, 4}
+    # a few cars stopping on the same lap without a stationary time is not a field pass
+    assert field_pass_laps([(1, 20, None), (2, 20, None), (3, 20, 2400)], cars=17) == set()
+
+    real = {lap for car, lap, stationary in stops if car == 1 and lap not in {2, 3, 4}}
+    provider = [
+        _span("intermediate", 1, 1, 0),
+        _span("intermediate", 2, 2, 1),
+        _span("intermediate", 3, 3, 2),
+        _span("intermediate", 4, 33, 3),
+        _span("hard", 34, 43, 0),
+        _span("intermediate", 44, 57, 0),
+    ]
+    assert len(merge_stint_fragments(provider, real, has_pit_data=True)) == 3
+    with_passes = {lap for car, lap, _ in stops if car == 1}
+    assert len(merge_stint_fragments(provider, with_passes, has_pit_data=True)) == 6  # the bug
+
+
 def test_a_pit_stop_for_the_same_compound_keeps_two_stints():
     spans = [_span("intermediate", 1, 20, 0), _span("intermediate", 21, 40, 0)]
     assert len(merge_stint_fragments(spans, pit_laps={20}, has_pit_data=True)) == 2
+    assert len(merge_stint_fragments(spans, pit_laps={21}, has_pit_data=True)) == 2
     # no pit data: fresh tyres (age 0) are taken as a change...
     assert len(merge_stint_fragments(spans, pit_laps=set(), has_pit_data=False)) == 2
     # ...but a continuing tyre age is a fragment

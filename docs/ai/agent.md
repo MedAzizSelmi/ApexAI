@@ -92,3 +92,6 @@ provider numbers aren't shown because they can skip (contradictory fragments exc
 stints on the same compound are joined unless a pit stop separates them; without pit data,
 a stint starting on fresh tyres (age 0) counts as a real change. Stored data stays exactly
 as the provider sent it: joining is analysis, done in the tool, and reported in a caveat.
+A lap where at least half the field has a pit record without stationary time is a
+pass-through (e.g. behind the safety car), not a stop. OpenF1 records a stop on the new
+stint's first lap.
